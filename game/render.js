@@ -1,4 +1,4 @@
-// ===== Visual 3D: low-poly, renderizado em baixa resolução para ficar pixelado =====
+// ===== Visual 3D: low-poly em blocos, renderizado na resolução da tela =====
 'use strict';
 const Render = (()=>{
   const R={};
@@ -18,7 +18,7 @@ const Render = (()=>{
 
   R.init=(el,ov)=>{
     wrap=el; overlay=ov;
-    renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});
+    renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});
     renderer.setPixelRatio(1);
     canvas=renderer.domElement; canvas.className='cena3d'; wrap.insertBefore(canvas,wrap.firstChild);
     fadeEl=document.createElement('div'); fadeEl.style.cssText='position:absolute;inset:0;background:#050406;opacity:0;transition:opacity .35s;pointer-events:none'; wrap.insertBefore(fadeEl,canvas.nextSibling);
@@ -32,8 +32,9 @@ const Render = (()=>{
   };
   function redimensionar(){
     const w=wrap.clientWidth||300, h=wrap.clientHeight||200;
-    const alvo=w<700?300:480; const esc=Math.max(1,w/alvo);
-    renderer.setSize(Math.round(w/esc),Math.round(h/esc),false);
+    // resolução nativa da tela (até 2x no celular), limitada a ~2 milhões de pixels
+    let dpr=Math.min(2,window.devicePixelRatio||1); const tetoPx=2.1e6; if(w*h*dpr*dpr>tetoPx) dpr=Math.sqrt(tetoPx/(w*h));
+    renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
     cam.aspect=w/h; cam.updateProjectionMatrix();
   }
   R.redimensionar=redimensionar;
