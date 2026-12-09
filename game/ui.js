@@ -138,7 +138,7 @@ async function copiarConvite(){
 }
 function atualizarCabecalho(){
   const ver=!!(foraDoArtifact()&&NET.on);
-  $('#bConvite').hidden=!ver; const el=$('#pessoas'); el.hidden=!ver; if(!ver){ el.innerHTML=''; return; }
+  $('header').classList.toggle('online',ver); $('#bConvite').hidden=!ver; const el=$('#pessoas'); el.hidden=!ver; if(!ver){ el.innerHTML=''; return; }
   const ps=NET.peers.map(p=>Object.assign({eu:p.eu},p.dados||{})).filter(p=>typeof p.nome==='string');
   ps.sort((a,b)=>(b.host?1:0)-(a.host?1:0));
   el.innerHTML=ps.map(p=>`<i class="${p.host?'anf':''} ${p.eu?'eu':''}" title="${esc(p.nome)}${p.host?' (anfitrião)':''}${p.eu?' (você)':''}">${esc((p.nome.trim()[0]||'?').toUpperCase())}</i>`).join('');
