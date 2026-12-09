@@ -1,0 +1,13 @@
+{
+  "name": "rolagem-final",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rolagem Final — jogo de masmorra cooperativo inspirado em D&D 5e e one-shots",
+  "scripts": {
+    "dev": "npx --yes serve game -l 8765",
+    "sim": "node tests/sim_av2.js smart 300"
+  },
+  "devDependencies": {
+    "three": "0.128.0"
+  }
+}
