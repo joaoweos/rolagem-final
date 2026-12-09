@@ -41,9 +41,15 @@ const Som=(()=>{
 })();
 
 // ---------------- Estado da interface ----------------
-let pid=store.get('rf_pid'); if(!pid){ pid='u'+Math.random().toString(36).slice(2,10); store.set('rf_pid',pid); }
+const novoPid=()=>'u'+Math.random().toString(36).slice(2,10);
+let pid=store.get('rf_pid'); if(!pid){ pid=novoPid(); store.set('rf_pid',pid); }
+// Duas abas do mesmo navegador dividem o localStorage: a aba aberta depois ganha um pid próprio (guardado no sessionStorage).
+try{ const pa=sessionStorage.getItem('rf_pid_aba'); if(pa) pid=pa; }catch(e){}
+try{ const bcAbas=new BroadcastChannel('rf_abas');
+  bcAbas.onmessage=e=>{ const m=e.data||{}; if(m.quem===pid) bcAbas.postMessage({uso:pid}); else if(m.uso===pid&&!NET.on){ pid=novoPid(); try{ sessionStorage.setItem('rf_pid_aba',pid); }catch(e){} } };
+  bcAbas.postMessage({quem:pid}); }catch(e){}
 const UI={filaFalas:[], falando:false, revelando:{}, rolosEst:{}, recem:{}, G:null, nome:store.get('rf_nome')||'', modo:null, host:false, sel:null, assumir:{}, posLivre:{}, ultFx:0, narrId:-1, ordemSel:[], codigo:[0,0,0], salaId:-1, local:{n:0}, digitando:false, verLog:false};
-const NET={sala:null, epoch:Math.random().toString(36).slice(2,8), seq:0, acts:[], lastN:{}, buf:{}, cur:{e:null,v:-1}, code:null, hb:null, envT:null, peers:[]};
+const NET={on:false, epoch:Math.random().toString(36).slice(2,8), seq:0, acts:[], lastN:{}, buf:{}, cur:{e:null,v:-1}, code:null, hb:null, envT:null, peers:[]};
 
 const ent=id=>UI.G&&UI.G.ents[id];
 const meuPid=()=>UI.modo==='local'?'local':pid;
@@ -55,7 +61,7 @@ function agir(a){
   if(UI.host){ if(Engine.act(a,meuPid())) mudou(); else if(a.t==='mover'||a.t==='acao'){ aviso(a.t==='mover'?'Não dá para andar até ali.':'Caminho bloqueado ou fora de alcance.'); pintar(); } }
   else enviarAcao(a);
 }
-function aviso(txt){ let el=document.getElementById('aviso'); if(!el){ el=document.createElement('div'); el.id='aviso'; el.style.cssText='position:absolute;left:50%;top:44px;transform:translateX(-50%);background:#1a1420ee;color:#ffd9a0;border:1px solid #ffd9a055;padding:6px 12px;font:14px Alegreya,serif;z-index:30;pointer-events:none;border-radius:4px;transition:opacity .4s'; (document.getElementById('palco')||document.body).appendChild(el); } el.textContent=txt; el.style.opacity=1; clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0,1600); Som.erro&&Som.erro(); }
+function aviso(txt,bom){ let el=document.getElementById('aviso'); if(!el){ el=document.createElement('div'); el.id='aviso'; el.style.cssText='position:absolute;left:50%;top:44px;transform:translateX(-50%);background:#1a1420ee;color:#ffd9a0;border:1px solid #ffd9a055;padding:6px 12px;font:14px Alegreya,serif;z-index:30;pointer-events:none;border-radius:4px;transition:opacity .4s'; (document.getElementById('palco')||document.body).appendChild(el); } el.textContent=txt; el.style.opacity=1; clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0,1600); if(!bom&&Som.erro) Som.erro(); }
 function mudou(){
   const G=Engine.get(); UI.G=G;
   pintar();
@@ -69,58 +75,100 @@ function agendarAuto(){
 let tSalvar=null;
 function salvar(){ clearTimeout(tSalvar); tSalvar=setTimeout(()=>{ try{ const G=Engine.get(); if(G&&G.fase!=='lobby') store.set('rf_save',JSON.stringify(G)); }catch(e){} },400); }
 
-// ---------------- Rede (sala online pela capacidade "room") ----------------
-async function obterRoom(){
-  if(!window.claude||typeof window.claude.use!=='function') return null;
-  try{ return await Promise.race([window.claude.use('room'),new Promise(r=>setTimeout(()=>r(null),20000))]); }catch(e){ return null; }
-}
+// ---------------- Rede (adaptador em rede.js: room do artifact ou Supabase) ----------------
 function compactar(G){ const c=Object.assign({},G); c.log=G.log.slice(-25); c.fx=G.fx.slice(-12); return c; }
 function transmitir(){
-  if(!NET.sala||!UI.host) return;
+  if(!NET.on||!UI.host) return;
   clearTimeout(NET.envT);
   NET.envT=setTimeout(()=>{
     const G=Engine.get(); if(!G) return;
-    const s=JSON.stringify(compactar(G)); const partes=[]; for(let i=0;i<s.length;i+=1800) partes.push(s.slice(i,i+1800));
-    partes.forEach((d,i)=>NET.sala.emit('s',{e:NET.epoch,v:G.v,n:partes.length,i,d}).catch(()=>{}));
+    const s=JSON.stringify(compactar(G)), tam=Rede.pedaco; const partes=[]; for(let i=0;i<s.length;i+=tam) partes.push(s.slice(i,i+tam));
+    partes.forEach((d,i)=>Rede.emitir('s',{e:NET.epoch,v:G.v,n:partes.length,i,d}).catch(()=>{}));
   },60);
 }
 function enviarAcao(a){
-  if(!NET.sala) return;
+  if(!NET.on) return;
   NET.seq++; NET.acts.push({n:NET.seq,e:NET.cur.e,a}); if(NET.acts.length>6) NET.acts.shift();
-  NET.sala.presence({acts:NET.acts}).catch(()=>{});
+  // as últimas 6 ações vão juntas: se uma mensagem se perder, a próxima leva de novo (o anfitrião ignora as repetidas)
+  (Rede.acoesPorBroadcast?Rede.emitir('a',{pid,acts:NET.acts}):Rede.atualizarPresenca({acts:NET.acts})).catch(()=>{});
+}
+function aplicarAcoes(quem,acts){
+  let mudouAlgo=false;
+  (Array.isArray(acts)?acts:[]).forEach(x=>{ if(!x||x.e!==NET.epoch||typeof x.n!=='number') return; if(x.n>(NET.lastN[quem]||0)){ NET.lastN[quem]=x.n; if(Engine.act(x.a,quem)) mudouAlgo=true; } });
+  return mudouAlgo;
 }
 async function abrirSala(host, code){
-  const room=await obterRoom();
-  if(!room) throw new Error('A sala online não está disponível nesta visualização. Use o modo "mesmo aparelho", ou abra o jogo pelo link do Claude com a sua conta.');
-  const sala=await room.join('rf-'+code.toLowerCase());
-  NET.sala=sala; NET.code=code;
-  await sala.presence({pid,nome:UI.nome,host:!!host,acts:[]}).catch(()=>{});
+  await Rede.entrar(code, pid, {pid,nome:UI.nome,host:!!host,acts:[]});
+  NET.on=true; NET.code=code; NET.viuHost=false;
   if(host){
-    sala.onPeers(ch=>{
+    Rede.aoMudarPresenca(ch=>{
       NET.peers=ch.peers; let mudouAlgo=false; const G=Engine.get();
       ch.peers.forEach(p=>{
-        if(p.sameTab) return; const pr=p.presence||{}; if(typeof pr.pid!=='string') return;
+        if(p.eu) return; const pr=p.dados||{}; if(typeof pr.pid!=='string'||pr.pid===pid) return;
         if(G.fase==='lobby'&&!G.jogadores.find(j=>j.pid===pr.pid)&&typeof pr.nome==='string'){ if(Engine.act({t:'entrar',pid:pr.pid,nome:pr.nome},pid)) mudouAlgo=true; }
-        (Array.isArray(pr.acts)?pr.acts:[]).forEach(x=>{ if(!x||x.e!==NET.epoch||typeof x.n!=='number') return; if(x.n>(NET.lastN[pr.pid]||0)){ NET.lastN[pr.pid]=x.n; if(Engine.act(x.a,pr.pid)) mudouAlgo=true; } });
+        if(aplicarAcoes(pr.pid,pr.acts)) mudouAlgo=true;
         if(Array.isArray(pr.pos)&&pr.pos.length===3){ UI.posLivre[pr.pos[0]]=[+pr.pos[1]||0,+pr.pos[2]||0]; }
       });
-      if(ch.joined.length) transmitir();
+      if(ch.entraram.length) transmitir();
       if(mudouAlgo) mudou(); else pintarLobbyRede();
+      atualizarCabecalho();
     });
+    Rede.aoReceber('a',d=>{ if(!d||typeof d.pid!=='string'||d.pid===pid) return; if(aplicarAcoes(d.pid,d.acts)) mudou(); });
     clearInterval(NET.hb); NET.hb=setInterval(transmitir,2500);
   } else {
-    sala.on('s',m=>{
-      const d=m.data; if(!d||typeof d.d!=='string') return;
+    Rede.aoReceber('s',d=>{
+      if(!d||typeof d.d!=='string') return;
       const k=d.e+':'+d.v; const b=NET.buf[k]||(NET.buf[k]={n:d.n,p:[]}); b.p[d.i]=d.d;
       if(b.p.filter(x=>x!=null).length===b.n){
         delete NET.buf[k]; Object.keys(NET.buf).forEach(x=>{ if(x.split(':')[0]!==d.e||+x.split(':')[1]<d.v) delete NET.buf[x]; });
         if(d.e!==NET.cur.e||d.v>NET.cur.v){ try{ const G=JSON.parse(b.p.join('')); const novo=d.e!==NET.cur.e; NET.cur={e:d.e,v:d.v}; if(novo){ UI.ultFx=G.fx.length?G.fx[G.fx.length-1].id:0; } UI.G=G; Engine.set(G); pintar(); }catch(e){} }
       }
     });
-    sala.onPeers(ch=>{ NET.peers=ch.peers; ch.peers.forEach(p=>{ const pr=p.presence||{}; if(!p.sameTab&&Array.isArray(pr.pos)&&pr.pos.length===3) UI.posLivre[pr.pos[0]]=[+pr.pos[1]||0,+pr.pos[2]||0]; }); });
+    Rede.aoMudarPresenca(ch=>{ NET.peers=ch.peers; ch.peers.forEach(p=>{ const pr=p.dados||{}; if(!p.eu&&Array.isArray(pr.pos)&&pr.pos.length===3) UI.posLivre[pr.pos[0]]=[+pr.pos[1]||0,+pr.pos[2]||0]; }); atualizarCabecalho(); verAnfitriao(); });
   }
 }
 function pintarLobbyRede(){ if(UI.G&&UI.G.fase==='lobby') pintar(); }
+// Fora do artifact: lista de quem está na sala (presence) e botão de convite no cabeçalho.
+const foraDoArtifact=()=>UI.modo==='online'&&Rede.tipo&&Rede.tipo!=='claude';
+function linkConvite(){ const u=new URL(location.href); u.hash=''; u.search='?sala='+encodeURIComponent(NET.code||''); return u.toString(); }
+async function copiarConvite(){
+  const link=linkConvite();
+  try{ await navigator.clipboard.writeText(link); aviso('Convite copiado! Mande o link para os amigos.',true); }
+  catch(e){ window.prompt('Copie o convite:',link); }
+}
+function atualizarCabecalho(){
+  const ver=!!(foraDoArtifact()&&NET.on);
+  $('#bConvite').hidden=!ver; const el=$('#pessoas'); el.hidden=!ver; if(!ver){ el.innerHTML=''; return; }
+  const ps=NET.peers.map(p=>Object.assign({eu:p.eu},p.dados||{})).filter(p=>typeof p.nome==='string');
+  ps.sort((a,b)=>(b.host?1:0)-(a.host?1:0));
+  el.innerHTML=ps.map(p=>`<i class="${p.host?'anf':''} ${p.eu?'eu':''}" title="${esc(p.nome)}${p.host?' (anfitrião)':''}${p.eu?' (você)':''}">${esc((p.nome.trim()[0]||'?').toUpperCase())}</i>`).join('');
+  el.title='Na sala: '+ps.map(p=>p.nome+(p.host?' (anfitrião)':'')).join(', ');
+  el.setAttribute('aria-label',el.title);
+}
+$('#bConvite').onclick=copiarConvite;
+// Cliente: se o anfitrião some da sala, avisa sem travar a tela.
+function verAnfitriao(){
+  if(UI.host||!NET.on) return;
+  const tem=NET.peers.some(p=>!p.eu&&p.dados&&p.dados.host);
+  if(tem){ NET.viuHost=true; clearTimeout(NET.tSaiu); mostrarAvisoSala(false); return; }
+  if(NET.viuHost&&!NET.tSaiu) NET.tSaiu=setTimeout(()=>{ NET.tSaiu=null; if(NET.on&&!NET.peers.some(p=>!p.eu&&p.dados&&p.dados.host)) mostrarAvisoSala(true); },1500);
+}
+function mostrarAvisoSala(ver){
+  let el=document.getElementById('avisoSala');
+  if(!el){ el=document.createElement('div'); el.id='avisoSala'; el.setAttribute('role','alert'); el.hidden=true;
+    el.innerHTML='<p><b>O anfitrião saiu.</b> A partida parou aqui. Se ele voltar e criar a sala de novo, é só entrar com o novo código.</p>';
+    el.appendChild(botao('Voltar ao menu','pri',sairDaSala)); $('#palco').appendChild(el); }
+  el.hidden=!ver;
+}
+async function sairDaSala(){
+  clearInterval(NET.hb); clearTimeout(NET.tSaiu); NET.tSaiu=null;
+  Object.assign(NET,{on:false,code:null,peers:[],acts:[],lastN:{},buf:{},cur:{e:null,v:-1},viuHost:false});
+  mostrarAvisoSala(false); try{ await Rede.sair(); }catch(e){}
+  UI.G=null; UI.modo=null; UI.host=false; UI.assumir={}; UI.posLivre={}; Engine.set(null);
+  if(location.search) history.replaceState(null,'',location.pathname);
+  atualizarCabecalho(); telaInicial();
+}
+addEventListener('pagehide',()=>{ if(NET.on) Rede.sair(); });
 
 // ---------------- Telas ----------------
 const ctrl=$('#ctrl');
@@ -144,31 +192,58 @@ function telaInicial(){
   $('#sub').textContent='masmorras aleatórias';
   $('#narrH').textContent=''; $('#narrT').textContent=''; UI.narrId=-1;
   const temSave=!!store.get('rf_save');
+  const online=Rede.disponivel();
+  const convite=online?(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4):'';
+  if(convite.length===4){ telaConvite(convite); return; }
   ctrl.innerHTML=`
   <div><p class="titulo">Rolagem Final</p><p style="margin:0 0 4px">Masmorras geradas na hora, inspiradas em one-shots de RPG. O jogo é o mestre: gira a roleta das suas classes, narra a aventura, rola os dados dos monstros e cobra caro pelos erros.</p></div>
   <label class="rot" for="iNome">Seu nome de aventureiro</label>
   <input type="text" id="iNome" maxlength="16" placeholder="Ex.: João" value="${esc(UI.nome)}">
   <div class="grade">
     <button class="btn pri" id="bLocal">Mesmo aparelho<small>Passem o celular ou compartilhem a tela</small></button>
-    <button class="btn" id="bCriar">Criar sala online<small>Seus amigos entram com um código</small></button>
+    ${online?'<button class="btn" id="bCriar">Criar sala online<small>Seus amigos entram com um código ou link</small></button>':''}
   </div>
-  <div class="lin"><input type="text" id="iCod" maxlength="4" placeholder="Código" style="max-width:130px;text-transform:uppercase"><button class="btn" id="bEntrar">Entrar na sala</button></div>
+  ${online?'<div class="lin"><input type="text" id="iCod" maxlength="4" placeholder="Código" style="max-width:130px;text-transform:uppercase"><button class="btn" id="bEntrar">Entrar na sala</button></div>':''}
   ${temSave?'<button class="btn sec" id="bCont">Continuar a partida salva neste aparelho</button>':''}
   <p class="nota" id="msg"></p>`;
   const lerNome=()=>{ const n=$('#iNome').value.trim().slice(0,16); if(!n){ $('#msg').textContent='Escreva seu nome primeiro.'; $('#iNome').focus(); return null; } UI.nome=n; store.set('rf_nome',n); return n; };
   $('#bLocal').onclick=()=>{ if(!lerNome()) return; Som.init(); Som.ambiente(); UI.modo='local'; UI.host=true; Engine.novo('local','local'); UI.local.n=1; Engine.act({t:'entrar',pid:'L1',nome:UI.nome},'local'); mudou(); };
-  $('#bCriar').onclick=async()=>{ if(!lerNome()) return; Som.init(); Som.ambiente(); $('#msg').textContent='Abrindo a sala...';
+  ligarBotoesOnline(lerNome);
+  if(temSave) $('#bCont').onclick=()=>{ try{ const G=JSON.parse(store.get('rf_save')); Engine.set(G); UI.modo='local'; UI.host=true; UI.local.n=G.jogadores.length; UI.ultFx=G.fx.length?G.fx[G.fx.length-1].id:0; Som.init(); Som.ambiente(); mudou(); }catch(e){ store.del('rf_save'); telaInicial(); } };
+}
+function ligarBotoesOnline(lerNome){
+  if($('#bCriar')) $('#bCriar').onclick=async()=>{ if(!lerNome()) return; Som.init(); Som.ambiente(); $('#msg').textContent='Abrindo a sala...';
     const code=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
     UI.modo='online'; UI.host=true; Engine.novo('online',pid); Engine.act({t:'entrar',pid,nome:UI.nome},pid);
-    try{ await abrirSala(true,code); mudou(); }catch(e){ UI.modo=null; UI.host=false; $('#msg').textContent=e.message; } };
-  $('#bEntrar').onclick=async()=>{ if(!lerNome()) return; const code=$('#iCod').value.trim().toUpperCase(); if(code.length!==4){ $('#msg').textContent='O código tem 4 letras.'; return; } Som.init(); Som.ambiente(); $('#msg').textContent='Conectando...';
+    try{ await abrirSala(true,code); mudou(); atualizarCabecalho(); }catch(e){ UI.modo=null; UI.host=false; $('#msg').textContent=e.message; } };
+  if($('#bEntrar')) $('#bEntrar').onclick=async()=>{ if(!lerNome()) return; const code=$('#iCod').value.trim().toUpperCase(); if(code.length!==4){ $('#msg').textContent='O código tem 4 letras.'; return; } Som.init(); Som.ambiente(); $('#msg').textContent='Conectando...';
     UI.modo='online'; UI.host=false;
-    try{ await abrirSala(false,code); NET.code=code; telaAguardando(); }catch(e){ UI.modo=null; $('#msg').textContent=e.message; } };
-  if(temSave) $('#bCont').onclick=()=>{ try{ const G=JSON.parse(store.get('rf_save')); Engine.set(G); UI.modo='local'; UI.host=true; UI.local.n=G.jogadores.length; UI.ultFx=G.fx.length?G.fx[G.fx.length-1].id:0; Som.init(); Som.ambiente(); mudou(); }catch(e){ store.del('rf_save'); telaInicial(); } };
+    try{ await abrirSala(false,code); NET.code=code; telaAguardando(); atualizarCabecalho(); }catch(e){ UI.modo=null; $('#msg').textContent=e.message; } };
+  if($('#iCod')) $('#iCod').onkeydown=e=>{ if(e.key==='Enter') $('#bEntrar').click(); };
+}
+// Quem abre o link de convite (?sala=CODIGO) cai direto aqui, com o código preenchido.
+function telaConvite(code){
+  $('#sub').textContent='convite para a sala '+code;
+  ctrl.innerHTML=`
+  <div><p class="titulo">Rolagem Final</p><p style="margin:0 0 4px">Você foi chamado para uma masmorra. Escreva seu nome e entre na sala.</p></div>
+  <div class="caixa"><p class="rot">Sala</p><p class="cod">${esc(code)}</p></div>
+  <label class="rot" for="iNome">Seu nome de aventureiro</label>
+  <input type="text" id="iNome" maxlength="16" placeholder="Ex.: Maria" value="${esc(UI.nome)}">
+  <input type="hidden" id="iCod" value="${esc(code)}">
+  <button class="btn pri" id="bEntrar">Entrar na sala<small>O anfitrião começa a partida quando todos chegarem</small></button>
+  <button class="btn sec" id="bOutras">Outras opções</button>
+  <p class="nota" id="msg"></p>`;
+  const lerNome=()=>{ const n=$('#iNome').value.trim().slice(0,16); if(!n){ $('#msg').textContent='Escreva seu nome primeiro.'; $('#iNome').focus(); return null; } UI.nome=n; store.set('rf_nome',n); return n; };
+  ligarBotoesOnline(lerNome);
+  $('#iNome').onkeydown=e=>{ if(e.key==='Enter') $('#bEntrar').click(); };
+  $('#bOutras').onclick=()=>{ history.replaceState(null,'',location.pathname); telaInicial(); };
+  if(!UI.nome) $('#iNome').focus();
 }
 function telaAguardando(){
   $('#sub').textContent='sala '+NET.code;
-  ctrl.innerHTML=`<div class="caixa"><p class="rot">Sala</p><p class="cod">${esc(NET.code)}</p><p class="nota">Conectado. Esperando o anfitrião aparecer e mandar o estado do jogo... Se demorar, confira o código.</p></div>`;
+  ctrl.innerHTML=`<div class="caixa"><p class="rot">Sala</p><p class="cod">${esc(NET.code)}</p><p class="nota" id="notaEsp">Conectado. Esperando o anfitrião aparecer e mandar o estado do jogo...</p></div>`;
+  ctrl.appendChild(botao('Voltar ao menu','sec',sairDaSala));
+  clearTimeout(NET.tEsp); NET.tEsp=setTimeout(()=>{ const n=document.getElementById('notaEsp'); if(n&&NET.on&&!UI.G) n.textContent='Ninguém abriu esta sala ainda. Confira o código, ou peça ao anfitrião um convite novo.'; },12000);
 }
 
 function pintar(){
@@ -281,7 +356,9 @@ function continuar(){ const b=botao('Continuar ▸','pri',()=>agir({t:'continuar
 function pLobby(G){
   const souHost=UI.host;
   if(G.modo==='online'){
-    ctrl.appendChild(bloco(`<div class="caixa"><p class="rot">Código da sala</p><p class="cod">${esc(NET.code||'')}</p><p class="nota">Seus amigos abrem este mesmo link (logados no Claude), tocam em "Entrar na sala" e digitam o código.</p></div>`));
+    if(Rede.tipo==='claude') ctrl.appendChild(bloco(`<div class="caixa"><p class="rot">Código da sala</p><p class="cod">${esc(NET.code||'')}</p><p class="nota">Seus amigos abrem este mesmo link (logados no Claude), tocam em "Entrar na sala" e digitam o código.</p></div>`));
+    else { const cx=bloco(`<div class="caixa"><p class="rot">Código da sala</p><p class="cod">${esc(NET.code||'')}</p><p class="nota">Mande o convite: quem abrir o link cai direto na sala. Também dá para entrar digitando o código na tela inicial.</p></div>`);
+      const bc=botao('Copiar convite','pri',copiarConvite); bc.id='bConviteLobby'; bc.style.marginTop='8px'; cx.firstChild.appendChild(bc); ctrl.appendChild(cx); }
   } else {
     setNarr('Quem vai descer?','Adicione os nomes de todo mundo que vai jogar neste aparelho. Cada um vai girar a própria roleta.',-5);
   }
@@ -385,7 +462,7 @@ Render.aoTocarChao=(x,z)=>{
   if(!G||G.fase==='roleta'||G.fase==='lobby') return;
   const meu=UI.modo==='local'?(UI.selLocal||G.party[0]):(G.party.find(id=>G.ents[id]&&G.ents[id].owner===pid));
   if(!meu) return; UI.posLivre[meu]=[x,z]; Render.sync(G,{posLivre:UI.posLivre,alvos:[]});
-  if(NET.sala) NET.sala.presence({pos:[meu,+x.toFixed(2),+z.toFixed(2)]}).catch(()=>{});
+  if(NET.on) Rede.atualizarPresenca({pos:[meu,+x.toFixed(2),+z.toFixed(2)]}).catch(()=>{});
 };
 Render.aoTocarPlaca=i=>{ const G=UI.G; if(G&&G.fase==='puzzle'&&G.puz.tipo==='luzes'&&G.puz.status==='aberto') agir({t:'puz_pisar',i}); };
 function pCombate(G){
@@ -506,5 +583,5 @@ Render.init($('#palco'),$('#ov'));
 { const demo=novoEstado('local','local'); demo.sala={id:-9,tipo:'roleta',seed:7,av:'cripta'}; Render.sync(demo,{}); }
 telaInicial();
 document.addEventListener('pointerdown',()=>{ Som.init(); },{once:true});
-window.RF={Engine,UI,agir,pintar};
+window.RF={Engine,UI,agir,pintar,pid:()=>pid};
 }

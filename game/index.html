@@ -39,11 +39,22 @@ header .sub{font:400 13px var(--px);color:var(--mut);flex:1;overflow:hidden;whit
 header .ic{min-height:36px;padding:4px 10px;font-size:13px}
 header{--claude-color:#ece3d0;--claude-background:#241e2b;--claude-radius:6px;--claude-height:36px;--claude-font-family:'Pixelify Sans',system-ui,sans-serif}
 @media(max-width:420px){header h1{font-size:16px}header .sub{display:none}}
+claude-people:not(:defined),claude-share:not(:defined){display:none}
+#pessoas{display:flex;gap:3px;align-items:center}
+#pessoas[hidden]{display:none}
+#pessoas i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pn2);border:2px solid var(--ln);font:600 12px var(--px);font-style:normal;color:var(--ink)}
+#pessoas i.anf{border-color:#ffe9a8;color:#ffe9a8}
+#pessoas i.eu{background:#3a3142}
+#bConvite .sm{display:none}
+@media(max-width:420px){header{gap:5px;padding-left:8px;padding-right:8px}header .ic{padding:4px 7px;font-size:12px}#pessoas i{width:22px;height:22px;font-size:11px}#pessoas i:nth-child(n+4){display:none}#bConvite .lg{display:none}#bConvite .sm{display:inline}}
+#avisoSala{position:absolute;left:10px;right:10px;top:10px;z-index:40;background:#1a1420f2;border:2px solid var(--ac);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#avisoSala p{margin:0;flex:1;min-width:170px;font:15px var(--tx);color:var(--ink)}
+#avisoSala b{font-family:var(--px);color:#ffd9a0}
 @media(min-width:1000px){#app{grid-template-columns:minmax(0,1fr) 440px;grid-template-rows:auto minmax(0,1fr)}header{grid-column:1/3}#painel{max-height:none!important;border-top:0!important;border-left:2px solid #231d28}}
 </style>
 <div id="app">
 <header><h1>Rolagem Final</h1><span class="sub" id="sub">masmorras aleatórias</span>
-<button class="btn ic sec" id="bLog" hidden>Registro</button><button class="btn ic sec" id="bSom">Som: ligado</button><claude-people></claude-people><claude-share></claude-share></header>
+<button class="btn ic sec" id="bLog" hidden>Registro</button><button class="btn ic sec" id="bSom">Som: ligado</button><span id="pessoas" hidden></span><button class="btn ic sec" id="bConvite" aria-label="Copiar convite" title="Copiar o link de convite" hidden><span class="lg">Copiar convite</span><span class="sm">Convite</span></button><claude-people></claude-people><claude-share></claude-share></header>
 
 <style>
 #palco{position:relative;overflow:hidden;background:#0a080c;min-height:38dvh}
@@ -149,6 +160,8 @@ table.st{border-collapse:collapse;width:100%;font-size:14px}table.st th,table.st
 <script src="engine.js"></script>
 <script src="render.js"></script>
 <script src="retratos.js"></script>
+<script src="config.js"></script>
+<script src="rede.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
