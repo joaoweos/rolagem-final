@@ -28,6 +28,17 @@ button,input{font:inherit;color:inherit}
 .btn.pri small{color:#ffe2dc}
 input[type=text]{font-size:16px;min-height:44px;padding:8px 12px;background:#0f0d12;border:2px solid var(--ln);border-radius:6px;width:100%}
 input[type=text]:focus{outline:2px solid var(--ac2);border-color:var(--ac2)}
+#desafio{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(8,6,10,.8);padding:12px}
+#desafio .dz{width:min(420px,100%);background:var(--pn);border:2px solid var(--ln);border-radius:10px;padding:14px;display:grid;gap:10px}
+#desafio .rot{margin:0;font:600 18px var(--px);color:var(--ac2)}#desafio .nota{margin:0;font-size:15px;color:var(--mut)}
+#desafio .tempo{position:relative;height:22px;background:var(--pn2);border-radius:6px;overflow:hidden}#desafio .tempo i{position:absolute;inset:0 auto 0 0;width:100%;background:var(--ac2);transition:width .1s linear}#desafio .tempo i.pouco{background:var(--mal)}#desafio .tempo b{position:relative;display:block;text-align:center;font:600 13px/22px var(--px);color:#0e0b10}
+#desafio .conta{margin:0;text-align:center;font:600 40px var(--px);color:var(--ink)}#desafio .digito{margin:0;text-align:center;font:600 32px var(--px);color:var(--ac2);min-height:44px}
+#desafio .prog{margin:0;text-align:center;font:600 18px var(--px);letter-spacing:2px;color:var(--mut)}#desafio .ok{color:var(--ok)}#desafio .mal{color:var(--mal)}
+#desafio .teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#desafio .teclado .btn{min-height:56px;text-align:center;font-size:22px}
+#desafio .fase{margin:0;text-align:center;font:600 18px var(--px)}
+#desafio .runas4{display:grid;grid-template-columns:1fr 1fr;gap:10px}#desafio .runa{min-height:92px;text-align:center;font-size:17px;border-color:var(--cor);color:var(--cor);background:#1a1620;transition:background .08s,color .08s}#desafio .runa.acesa{background:var(--cor);color:#0e0b10;box-shadow:0 0 18px var(--cor)}#desafio .runa:disabled{opacity:1}
+#desafio .trilho{position:relative;height:56px;background:var(--pn2);border:2px solid var(--ln);border-radius:8px;overflow:hidden}#desafio .zona{position:absolute;top:0;bottom:0;background:rgba(111,224,138,.5)}#desafio .cursor{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 8px #fff}
+#desafio .agora{min-height:64px;width:100%;text-align:center;font-size:24px}
 </style>
 </head>
 <body>

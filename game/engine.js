@@ -225,7 +225,7 @@ const Engine = (()=>{
     G.aventura=ak; G.ultimaAv=ak; G.flags={}; G.aliados=[]; G.pocoes=2; G.oleo=0;
     const outras=RNG.shuffle(av.decisoes.filter(d=>d!==av.obrigatoria));
     const ds=RNG.shuffle([av.obrigatoria,outras[0]]);
-    const pz=RNG.shuffle(['enigma','ordem','luzes','portas','codigo']);
+    const pz=RNG.shuffle([RNG.pick(DESAFIOS),RNG.pick(['enigma','ordem','luzes','portas','codigo'])]);
     const nos=[{t:'intro'},{t:'combate',enc:'lacaios'}];
     nos.push(...RNG.shuffle([{t:'puzzle',p:pz[0]},{t:'decisao',d:ds[0]}]));
     nos.push({t:'combate',enc:'elite'},{t:'descanso'},{t:'chefe',enc:'meio'},{t:'decisao',d:ds[1]});
@@ -432,12 +432,21 @@ const Engine = (()=>{
     if(!G) return 0;
     if(G.fase==='roleta'&&G.filaRoleta&&G.filaRoleta.length) return 2600;
     if(G.fase==='combate'&&G.cmb&&!G.cmb.fim&&G.cmb.auto){ const e=ent(G.cmb.turno.id); return e&&e.lado==='jog'&&!e.cpu?750:1150; }
+    if(G.fase==='puzzle'&&G.puz&&G.puz.status==='aberto'&&G.puz.desafio){ const P=G.puz, c=ent(P.desafiante);
+      if(!c||!dePe(c)||c.cpu) return 3200;
+      if(P.sub==='jogando'&&Date.now()-P.t0>(P.limite+(P.mostrar||0)+45)*1000) return 400;
+      return 0; }
     if(G.fase==='puzzle'&&G.puz&&G.puz.status==='aberto'&&G.puz.dicasPossiveis.length&&partyEnts().some(c=>c.cpu&&dePe(c)&&!G.puz.investigou[c.id])) return 2600;
     return 0;
   };
   E.passoAuto=()=>{
     if(!G) return false;
     if(G.fase==='roleta'&&G.filaRoleta&&G.filaRoleta.length){ girar(G.filaRoleta.shift()); G.v++; return true; }
+    if(G.fase==='puzzle'&&G.puz&&G.puz.status==='aberto'&&G.puz.desafio){ const P=G.puz, c=ent(P.desafiante);
+      if(!c||!dePe(c)){ rolarDesafiante(P); G.v++; return true; }
+      if(c.cpu){ const ok=Math.random()<chanceCPU(P,c); resultadoDesafio(P,ok,ok?'resolve o desafio de primeira!':'hesita no momento errado e falha.'); G.v++; return true; }
+      if(P.sub==='jogando'&&Date.now()-P.t0>(P.limite+(P.mostrar||0)+45)*1000){ resultadoDesafio(P,false,'deixa o tempo acabar.'); G.v++; return true; }
+      return false; }
     if(G.fase==='puzzle'&&G.puz&&G.puz.status==='aberto'){ const c=partyEnts().find(c=>c.cpu&&dePe(c)&&!G.puz.investigou[c.id]); if(!c||!G.puz.dicasPossiveis.length) return false; investigar(c); G.v++; return true; }
     if(G.fase!=='combate'||!G.cmb||G.cmb.fim||!G.cmb.auto) return false;
     const e=ent(G.cmb.turno.id);
@@ -806,6 +815,54 @@ const Engine = (()=>{
 
   // =================== PUZZLES ===================
   const POS9=['canto de cima à esquerda','meio de cima','canto de cima à direita','meio da esquerda','centro','meio da direita','canto de baixo à esquerda','meio de baixo','canto de baixo à direita'];
+  // ---------- desafios de tempo: quem rola a maior iniciativa joga um mini-game ----------
+  const DESAFIOS=['contas','memoria','reflexo'];
+  const DESAFIO_TXT={
+    contas:['O Ábaco do Guardião','Um ábaco de bronze do tamanho de uma porta tranca a passagem. Uma voz rouca começa a contar: [[tremor]]"Quem tiver a cabeça mais rápida que resolva minhas contas antes da areia cair. Errem, e as paredes cospem dardos."'],
+    memoria:['As Runas que Piscam','Quatro runas gravadas no chão [[pulso]]acendem uma de cada vez, numa ordem que nunca se repete. A porta só abre para quem repetir a sequência sem errar.'],
+    reflexo:['O Pêndulo da Lâmina','Uma lâmina enorme balança de um lado para o outro diante da porta. Atrás dela, uma alavanca. Quem tiver os reflexos mais rápidos precisa acertar o momento exato de passar.'],
+  };
+  function nivelDif(){ return G.dif==='normal'?0:G.dif==='mortal'?2:1; }
+  function rolarDesafiante(P){
+    const vivos=partyEnts().filter(dePe); P.rolls={}; let melhor=null;
+    vivos.forEach(c=>{ const t=RNG.int(1,20)+c.mod.des; P.rolls[c.id]=t; if(!melhor||t>P.rolls[melhor.id]||(t===P.rolls[melhor.id]&&c.mod.des>melhor.mod.des)) melhor=c; });
+    P.desafiante=melhor?melhor.id:null;
+  }
+  function gerarConta(nd){
+    const op=RNG.pick(nd===2?['+','-','x','x','+x']:['+','-','x']);
+    let a,b,c=0,txt,r;
+    if(op==='+'){ a=RNG.int(12,48+nd*20); b=RNG.int(7,39+nd*10); r=a+b; txt=a+' + '+b; }
+    if(op==='-'){ a=RNG.int(25,70+nd*20); b=RNG.int(6,a-4); r=a-b; txt=a+' − '+b; }
+    if(op==='x'){ a=RNG.int(3,9); b=RNG.int(3,9+nd*2); r=a*b; txt=a+' × '+b; }
+    if(op==='+x'){ a=RNG.int(3,8); b=RNG.int(3,9); c=RNG.int(5,30); r=a*b+c; txt=a+' × '+b+' + '+c; }
+    return {txt,r};
+  }
+  function novaRodada(P){
+    const nd=nivelDif(), av=AVENTURAS[G.aventura];
+    P.sub='pronto'; P.t0=0; P.rodada=(P.rodada||0)+1;
+    if(P.tipo==='contas'){ P.n=5; P.minimo=4; P.limite=[40,32,26][nd]; P.qs=[]; for(let i=0;i<P.n;i++) P.qs.push(gerarConta(nd)); }
+    if(P.tipo==='memoria'){ P.runas=av.simbolos.slice(0,4); P.seq=[]; const n=[5,6,7][nd]; for(let i=0;i<n;i++){ let r; do{ r=RNG.int(0,3); }while(i&&r===P.seq[i-1]&&Math.random()<.6); P.seq.push(r); } P.limite=[14,12,10][nd]; P.mostrar=P.seq.length*.8+1; }
+    if(P.tipo==='reflexo'){ P.n=5; P.minimo=3; P.vel=[.7,.9,1.1][nd]; P.zona=[.2,.16,.13][nd]; P.limite=25; }
+  }
+  function textoRolls(P){
+    const ord=Object.keys(P.rolls).sort((a,b)=>P.rolls[b]-P.rolls[a]);
+    return 'Iniciativa: '+ord.map(id=>ent(id).nome+' '+P.rolls[id]).join(', ')+'. '+(P.desafiante?ent(P.desafiante).nome+' rolou mais alto e encara o desafio!':'');
+  }
+  function resultadoDesafio(P, ok, resumo){
+    log(ent(P.desafiante).nome+' — '+resumo,ok?'bom':'mal');
+    if(ok){ puzzleResolvido(); return; }
+    puzzleErro();
+    if(P.status==='aberto') novaRodada(P);
+  }
+  function avaliarDesafio(P, a){
+    if(P.tipo==='contas'){ const resp=Array.isArray(a.resp)?a.resp.slice(0,P.n):[]; const certas=P.qs.filter((q,i)=>resp[i]!=null&&+resp[i]===q.r).length;
+      return [certas>=P.minimo, 'acertou '+certas+' de '+P.n+' contas'+(certas>=P.minimo?'!':' (precisava de '+P.minimo+').')]; }
+    if(P.tipo==='memoria'){ const s=Array.isArray(a.seq)?a.seq.map(Number):[]; let k=0; while(k<s.length&&k<P.seq.length&&s[k]===P.seq[k]) k++;
+      const ok=k===P.seq.length; return [ok, ok?'repetiu as '+P.seq.length+' runas sem errar!':'acertou '+k+' de '+P.seq.length+' runas e errou a seguinte.']; }
+    if(P.tipo==='reflexo'){ const n=Math.max(0,Math.min(P.n,+a.acertos||0)); return [n>=P.minimo, 'passou pela lâmina '+n+' de '+P.n+' vezes'+(n>=P.minimo?'!':' (precisava de '+P.minimo+').')]; }
+    return [false,''];
+  }
+  function chanceCPU(P,c){ const m=P.tipo==='reflexo'?c.mod.des:c.mod.int; return Math.max(.3,Math.min(.9,.6+m*.07-nivelDif()*.06)); }
   function criarPuzzle(tipo){
     const av=AVENTURAS[G.aventura], S=RNG.shuffle(av.simbolos);
     const P={tipo, tentativas:0, max:3, dicas:[], dicasPossiveis:[], investigou:{}, status:'aberto', titulo:'', intro:''};
@@ -837,6 +894,10 @@ const Engine = (()=>{
       const g=gerarCodigo(); Object.assign(P,g); P.max=4;
       P.titulo='O Cadeado de Três Rodas'; P.intro=PUZZLE_TXT.codigo+'\n\n'+g.pistas.map(p=>p.g.split('').join(' ')+' — '+p.txt).join('\n');
       P.dicasPossiveis=['O primeiro dígito é '+g.codigo[0]+'.','O último dígito é '+g.codigo[2]+'.'];
+    }
+    if(DESAFIOS.includes(tipo)){
+      P.desafio=true; P.max=3; const [t,i]=DESAFIO_TXT[tipo]; rolarDesafiante(P); novaRodada(P);
+      P.titulo=t; P.intro=i+'\n\n'+textoRolls(P);
     }
     G.puz=P;
   }
@@ -880,7 +941,7 @@ const Engine = (()=>{
   }
   function puzzleResolvido(){
     const P=G.puz; P.status='ok'; G.pocoes+=2; fx({t:'resolvido'});
-    log('Enigma resolvido! O grupo encontra 2 poções de cura atrás da passagem.','bom');
+    log((P.desafio?'Desafio vencido!':'Enigma resolvido!')+' O grupo encontra 2 poções de cura atrás da passagem.','bom');
     narr('Resolvido!','Um clique profundo ecoa pelas paredes, e a passagem se abre. Atrás dela, num nicho, duas poções de cura esperam por vocês.');
   }
   function puzzleFalhou(txt){
@@ -1050,6 +1111,12 @@ const Engine = (()=>{
         if(P.cliques>P.limite){ const alvos=partyEnts().filter(c=>dePe(c)&&c.pv>3); const v=RNG.pick(alvos); if(v){ const n=aplicarDano(v,Math.min(c_pv(v),dados('1d4').total),'eletrico',false,null); log('A runa dá um choque em '+v.nome+' (-'+n+').','mal'); } }
         break;
       }
+      case 'puz_comecar': { const P=G.puz; if(G.fase!=='puzzle'||!P||!P.desafio||P.status!=='aberto'||P.sub!=='pronto') return false;
+        const c=ent(P.desafiante); if(!c||c.cpu||!E.podeControlar(pid,c)) return false;
+        P.sub='jogando'; P.t0=Date.now(); fx({t:'desafio',tipo:P.tipo,seq:P.tipo==='memoria'?P.seq:null}); break; }
+      case 'puz_desafio': { const P=G.puz; if(G.fase!=='puzzle'||!P||!P.desafio||P.status!=='aberto'||P.sub!=='jogando'||a.rodada!==P.rodada) return false;
+        const c=ent(P.desafiante); if(!c||!E.podeControlar(pid,c)) return false;
+        const [ok,resumo]=avaliarDesafio(P,a); resultadoDesafio(P,ok,resumo); break; }
       case 'puz_reset': { const P=G.puz; if(G.fase!=='puzzle'||P.tipo!=='luzes'||P.status!=='aberto') return false; break; }
       case 'nova_run': if(pid===G.host&&G.fase==='fim'){ G.fase='roleta'; G.party=[]; G.ents={}; G.jogadores.forEach(j=>{j.charId=null;j.giros=0;}); G.log=[]; setSala('roleta'); narr('A Roleta do Destino','Nova run, novos heróis. Girem a roleta!'); girarCPUs(); break; } return false;
       case 'lobby': if(pid===G.host){ G.fase='lobby'; G.party=[]; G.ents={}; G.cmb=null; setSala('roleta'); break; } return false;

@@ -85,7 +85,7 @@ JOGAR_TURNO = r"""(()=>{
   enc&&enc.click(); return {t:'encerrou'};
 })()"""
 
-RESOLVER_PUZZLE = """(()=>{const G=RF.Engine.get(),P=G.puz; if(!P||P.status!=='aberto') return; const a=P.tipo==='enigma'?{t:'puz_resp',txt:P.resp[0]}:P.tipo==='codigo'?{t:'puz_resp',txt:P.codigo}:P.tipo==='ordem'?{t:'puz_resp',seq:P.sol}:P.tipo==='portas'?{t:'puz_resp',i:P.certa}:{t:'puz_pisar',i:P.grid.findIndex(x=>!x)}; RF.agir(a);})()"""
+RESOLVER_PUZZLE = """(()=>{const G=RF.Engine.get(),P=G.puz; if(!P||P.status!=='aberto') return; if(P.desafio){ if(G.ents[P.desafiante].cpu) return; RF.agir(P.sub==='pronto'?{t:'puz_comecar'}:{t:'puz_desafio',rodada:P.rodada,resp:(P.qs||[]).map(q=>q.r),seq:P.seq,acertos:5}); return; } const a=P.tipo==='enigma'?{t:'puz_resp',txt:P.resp[0]}:P.tipo==='codigo'?{t:'puz_resp',txt:P.codigo}:P.tipo==='ordem'?{t:'puz_resp',seq:P.sol}:P.tipo==='portas'?{t:'puz_resp',i:P.certa}:{t:'puz_pisar',i:P.grid.findIndex(x=>!x)}; RF.agir(a);})()"""
 
 def main():
     erros = []

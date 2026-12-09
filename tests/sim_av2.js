@@ -36,6 +36,10 @@ function bot(G){
     return pick(atk);
   }
   if(G.fase==='puzzle'){ const P=G.puz; if(P.status!=='aberto') return {t:'continuar'};
+    if(P.desafio){ const c=G.ents[P.desafiante]; if(c&&c.cpu) return 'auto'; if(P.sub==='pronto') return {t:'puz_comecar'}; const ok=!SMART||Math.random()<.8;
+      if(P.tipo==='contas') return {t:'puz_desafio',rodada:P.rodada,resp:P.qs.map(q=>ok?q.r:0)};
+      if(P.tipo==='memoria') return {t:'puz_desafio',rodada:P.rodada,seq:ok?P.seq:[9]};
+      return {t:'puz_desafio',rodada:P.rodada,acertos:ok?5:0}; }
     const smart=Math.random()<.6;
     if(Math.random()<.2){ const c=G.party.map(i=>G.ents[i]).find(c=>c.pv>0&&!P.investigou[c.id]); if(c) return {t:'puz_invest',char:c.id}; }
     if(P.tipo==='enigma') return {t:'puz_resp',txt:smart?P.resp[0]:'batata'};

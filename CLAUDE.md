@@ -34,12 +34,12 @@ Adaptador único: `Rede.entrar(codigo, pid, dados)`, `emitir(topico, payload)`, 
 ## Arquitetura (`game/`)
 - `index.html` — layout e CSS; carrega Three.js r128 do cdnjs e os scripts abaixo.
 - `data.js` — `RACAS`, `CLASSES`, `INIMIGOS` (com `falas`, `furiaTxt`, `vel`/`raio`/`alc`), `FALAS`, `ENIGMAS`, `AVENTURAS` (cripta, forja, mare), `DECISOES`, `PUZZLE_TXT`, `epilogo()`.
-- `engine.js` — motor autoritativo do anfitrião. Estado `G`; `Engine.act(acao, pid)`; turnos automáticos via `Engine.precisaAuto()`/`Engine.passoAuto()`. Combate (ações, IA de inimigos/aliados/CPUs, fúria, cargas, fase 2, objetos de arena), movimento (rota em grade com Dijkstra, 1 unidade = 1,5 m, 9 m por turno), puzzles (`enigma`, `ordem`, `luzes`, `portas`, `codigo`), decisões com votação e flags, `montarRun`.
+- `engine.js` — motor autoritativo do anfitrião. Estado `G`; `Engine.act(acao, pid)`; turnos automáticos via `Engine.precisaAuto()`/`Engine.passoAuto()`. Combate (ações, IA de inimigos/aliados/CPUs, fúria, cargas, fase 2, objetos de arena), movimento (rota em grade com Dijkstra, 1 unidade = 1,5 m, 9 m por turno), puzzles (`enigma`, `ordem`, `luzes`, `portas`, `codigo`) e desafios de tempo (`contas`, `memoria`, `reflexo`: a maior iniciativa escolhe quem joga; `puz_comecar`/`puz_desafio`; CPU resolve por chance; cada run tem um desafio e um puzzle clássico), decisões com votação e flags, `montarRun`.
 - `render.js` — cena Three.js em baixa resolução, modelos low-poly (bonecos de blocos com cabeça grande; traços visuais de raça e classe em `VIS_RACA`/`VIS_CLASSE`, só aparência), salas, transições, efeitos (`Render.fx`), marcações de narração (`Render.cue`), círculo de movimento.
 - `retratos.js` — retratos 2D 32×32 gerados em canvas, com expressões (neutro, bravo, feliz, medo).
 - `config.js` — configuração pública do Supabase (ver acima).
 - `rede.js` — adaptador da sala online (ver acima).
-- `ui.js` — som gerado (WebAudio), sala online (usa `Rede`), convite, typewriter (lê `[[surgem]]`, `[[tremor]]`, `[[tochas]]`, `[[escurece]]`, `[[olhos]]`, `[[pulso]]`), caixa de diálogo com retrato, telas de lobby/roleta/combate/puzzle/decisão. `window.RF` expõe `Engine`, `UI`, `agir`, `pintar` para testes.
+- `ui.js` — som gerado (WebAudio), sala online (usa `Rede`), convite, typewriter (lê `[[surgem]]`, `[[tremor]]`, `[[tochas]]`, `[[escurece]]`, `[[olhos]]`, `[[pulso]]`), caixa de diálogo com retrato, telas de lobby/roleta/combate/puzzle/decisão. Mini-games dos desafios em `Desafio` (camada `#desafio`, só no aparelho de quem joga). `window.RF` expõe `Engine`, `UI`, `agir`, `pintar` para testes.
 - Saves: `localStorage` (`rf_save`, `rf_pid`, `rf_nome`, `rf_mudo`).
 
 ## Rodar e testar

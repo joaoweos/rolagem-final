@@ -249,6 +249,7 @@ function telaAguardando(){
 function pintar(){
   const G=UI.G; if(!G){ telaInicial(); return; }
   Engine.set(G);
+  if(Desafio.aberto&&!(G.fase==='puzzle'&&G.puz&&G.puz.desafio&&G.puz.status==='aberto'&&G.puz.sub==='jogando'&&G.puz.rodada===Desafio.rodada)) Desafio.fechar();
   // efeitos novos
   const novos=G.fx.filter(f=>f.id>UI.ultFx); if(G.fx.length) UI.ultFx=Math.max(UI.ultFx,G.fx[G.fx.length-1].id);
   // sala nova limpa posições livres
@@ -502,10 +503,81 @@ function pCombate(G){
   ctrl.appendChild(botao(nada?'Encerrar turno ▸':'Encerrar turno',nada?'':'sec',()=>{ UI.sel=null; agir({t:'fim_turno',char:c.id}); }));
   if(nada&&T.mov>.5) ctrl.appendChild(bloco('<p class="nota">Ainda dá para andar '+mFmt(T.mov)+' antes de encerrar (recuar, se proteger atrás de um aliado...).</p>'));
 }
+// ---------- desafios de tempo (mini-games) ----------
+// Roda só no aparelho de quem encara o desafio; numa camada própria para o cronômetro não reiniciar a cada pintura.
+const Desafio=(()=>{
+  const D={aberto:false, rodada:0}; let el=null, timer=null, raf=null, tecla=null, toques=[];
+  D.fechar=()=>{ D.aberto=false; clearInterval(timer); cancelAnimationFrame(raf); toques.forEach(clearTimeout); toques=[]; if(tecla) window.removeEventListener('keydown',tecla); tecla=null; if(el){ el.remove(); el=null; } };
+  function enviar(extra){ const r=D.rodada; D.fechar(); agir(Object.assign({t:'puz_desafio',rodada:r},extra)); }
+  function relogio(seg,fim){ const t0=performance.now(), bar=el.querySelector('.tempo i'), num=el.querySelector('.tempo b'); let ult=-1;
+    timer=setInterval(()=>{ const rest=seg-(performance.now()-t0)/1000, f=rest/seg; bar.style.width=Math.max(0,f*100)+'%'; bar.classList.toggle('pouco',f<.25); const s=Math.max(0,Math.ceil(rest)); if(s!==ult){ ult=s; num.textContent=s+' s'; if(s<=5&&s>0) Som.tique(10-s); } if(rest<=0){ clearInterval(timer); fim(); } },100); }
+  function base(titulo,dica){
+    el=document.createElement('div'); el.id='desafio'; el.setAttribute('role','dialog'); el.setAttribute('aria-label',titulo);
+    el.innerHTML=`<div class="dz"><p class="rot">${esc(titulo)}</p><p class="nota">${esc(dica)}</p><div class="tempo"><i></i><b></b></div><div class="corpo"></div></div>`;
+    document.body.appendChild(el); return el.querySelector('.corpo');
+  }
+  function contas(P){
+    const c=base(P.titulo,'Acerte '+P.minimo+' de '+P.n+' contas antes da areia acabar.'); const resp=[]; let txt='';
+    c.innerHTML='<p class="prog"></p><p class="conta"></p><p class="digito"></p><div class="teclado"></div>';
+    const pinta=()=>{ c.querySelector('.conta').textContent=P.qs[resp.length].txt+' = ?'; c.querySelector('.digito').textContent=txt||'_'; c.querySelector('.prog').innerHTML=P.qs.map((q,i)=>i<resp.length?(resp[i]===q.r?'<b class="ok">✓</b>':'<b class="mal">✗</b>'):i===resp.length?'<b>●</b>':'<b>○</b>').join(' '); };
+    const ok=()=>{ if(!txt) return; resp.push(+txt); txt=''; Som.tecla(); if(resp.length>=P.n){ enviar({resp}); return; } pinta(); };
+    const dig=d=>{ if(txt.length<4){ txt+=d; Som.tecla(); pinta(); } };
+    const ap=()=>{ txt=txt.slice(0,-1); pinta(); };
+    const tec=c.querySelector('.teclado');
+    ['1','2','3','4','5','6','7','8','9','⌫','0','OK'].forEach(k=>{ const b=botao(k,k==='OK'?'pri':'',()=>k==='OK'?ok():k==='⌫'?ap():dig(k)); b.setAttribute('aria-label',k==='⌫'?'Apagar':k==='OK'?'Confirmar':k); tec.appendChild(b); });
+    tecla=e=>{ if(/^[0-9]$/.test(e.key)) dig(e.key); else if(e.key==='Backspace') ap(); else if(e.key==='Enter') ok(); else return; e.preventDefault(); };
+    window.addEventListener('keydown',tecla);
+    pinta(); relogio(P.limite,()=>{ const r=resp.slice(); if(txt) r.push(+txt); while(r.length<P.n) r.push(null); enviar({resp:r}); });
+  }
+  function memoria(P){
+    const c=base(P.titulo,'Observe as runas acenderem e repita a ordem.'); const ent=[]; let pode=false;
+    c.innerHTML='<p class="fase">Observe...</p><div class="runas4"></div><p class="prog"></p>';
+    const bs=P.runas.map((n,k)=>{ const b=botao(esc(n),'runa',()=>{ if(!pode) return; acende(k,180); ent.push(k); Som.tecla();
+      const i=ent.length-1; c.querySelector('.prog').textContent=ent.length+' de '+P.seq.length;
+      if(ent[i]!==P.seq[i]){ Som.erro(); pode=false; setTimeout(()=>enviar({seq:ent}),300); } else if(ent.length===P.seq.length){ pode=false; setTimeout(()=>enviar({seq:ent}),250); } });
+      b.style.setProperty('--cor',Render.RUNA_CORES[k]); b.disabled=true; c.querySelector('.runas4').appendChild(b); return b; });
+    function acende(k,ms){ bs[k].classList.add('acesa'); toques.push(setTimeout(()=>bs[k].classList.remove('acesa'),ms)); }
+    P.seq.forEach((r,k)=>toques.push(setTimeout(()=>{ acende(r,550); Som.tique(r*3); },700+k*800)));
+    toques.push(setTimeout(()=>{ pode=true; bs.forEach(b=>b.disabled=false); c.querySelector('.fase').textContent='Agora repita! ('+P.seq.length+' runas)'; c.querySelector('.prog').textContent='0 de '+P.seq.length; relogio(P.limite,()=>enviar({seq:ent})); },700+P.seq.length*800+200));
+    el.querySelector('.tempo b').textContent='';
+  }
+  function reflexo(P){
+    const c=base(P.titulo,'Toque em AGORA quando o marcador estiver na faixa verde. Precisa de '+P.minimo+' acertos em '+P.n+'.'); let acertos=0, feitos=0, zona=.5, trava=0;
+    c.innerHTML='<div class="trilho"><b class="zona"></b><i class="cursor"></i></div><p class="prog"></p>';
+    const z=c.querySelector('.zona'), cur=c.querySelector('.cursor'), prog=c.querySelector('.prog'), marcas=[];
+    const novaZona=()=>{ zona=.12+Math.random()*.76; z.style.left=((zona-P.zona/2)*100)+'%'; z.style.width=(P.zona*100)+'%'; };
+    const pintaProg=()=>{ prog.innerHTML=Array.from({length:P.n},(_,i)=>i<feitos?(marcas[i]?'<b class="ok">✓</b>':'<b class="mal">✗</b>'):'<b>○</b>').join(' '); };
+    const t0=performance.now(); let x=0;
+    const passo=t=>{ const f=((t-t0)/1000*P.vel)%2; x=f<1?f:2-f; cur.style.left=(x*100)+'%'; raf=requestAnimationFrame(passo); };
+    const agora=()=>{ if(performance.now()<trava||feitos>=P.n) return; trava=performance.now()+350; const hit=Math.abs(x-zona)<=P.zona/2; marcas.push(hit); feitos++; if(hit){ acertos++; Som.golpe(); } else Som.erro(); pintaProg(); if(feitos>=P.n||acertos>=P.minimo||P.n-feitos<P.minimo-acertos){ setTimeout(()=>enviar({acertos}),350); return; } novaZona(); };
+    const b=botao('AGORA!','pri agora',agora); c.appendChild(b);
+    tecla=e=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); agora(); } }; window.addEventListener('keydown',tecla);
+    novaZona(); pintaProg(); raf=requestAnimationFrame(passo); relogio(P.limite,()=>enviar({acertos}));
+  }
+  D.abrir=P=>{ if(D.aberto&&D.rodada===P.rodada) return; D.fechar(); D.aberto=true; D.rodada=P.rodada; Som.init();
+    if(P.tipo==='contas') contas(P); else if(P.tipo==='memoria') memoria(P); else reflexo(P); };
+  return D;
+})();
+function pDesafio(G){
+  const P=G.puz, c=G.ents[P.desafiante]; if(!c) return;
+  const ord=Object.keys(P.rolls).sort((a,b)=>P.rolls[b]-P.rolls[a]);
+  ctrl.appendChild(bloco(`<p class="rot">Tentativas restantes: ${P.max-P.tentativas}</p><p class="nota">Iniciativa: ${ord.map(id=>esc(G.ents[id].nome)+' <b>'+P.rolls[id]+'</b>'+(id===P.desafiante?' ★':'')).join(' · ')}</p>`));
+  const meu=controla(c);
+  if(P.sub==='pronto'){
+    if(c.cpu){ ctrl.appendChild(bloco(`<p class="nota">${esc(c.nome)} (CPU) se concentra e tenta...</p>`)); return; }
+    if(!meu){ ctrl.appendChild(bloco(`<p class="nota">Esperando ${esc(c.nome)} começar o desafio. Torçam!</p>`)); return; }
+    const tempo=P.tipo==='memoria'?'Você vê a sequência e tem '+P.limite+' s para repetir.':'Você tem '+P.limite+' s.';
+    ctrl.appendChild(bloco(`<p class="rot">${UI.modo==='local'&&G.party.length>1?'Passe o aparelho para ':'Sua vez, '}<b style="color:var(--ink)">${esc(c.nome)}</b></p><p class="nota">${tempo} Quando tocar em começar, o tempo corre.</p>`));
+    const b=botao('Começar o desafio ▸','pri',()=>agir({t:'puz_comecar'})); b.style.justifySelf='start'; ctrl.appendChild(b); return;
+  }
+  if(meu){ if(!Desafio.aberto) Desafio.abrir(P); ctrl.appendChild(bloco(`<p class="nota">${esc(c.nome)} está no desafio!</p>`)); }
+  else ctrl.appendChild(bloco(`<p class="nota">${esc(c.nome)} está no desafio agora. ⏳ Olhem a sala e torçam!</p>`));
+}
 // ---------- puzzle ----------
 function pPuzzle(G){
   const P=G.puz;
   if(P.status!=='aberto'){ continuar(); return; }
+  if(P.desafio){ pDesafio(G); return; }
   const info=bloco(`<p class="rot">${P.tipo==='luzes'?'Pisadas: '+P.cliques+' (choques depois de '+P.limite+')':'Tentativas restantes: '+(P.max-P.tentativas)}</p>${P.dicas.map(d=>`<p class="dica">Pista: ${esc(d)}</p>`).join('')}`);
   ctrl.appendChild(info);
   if(P.tipo==='enigma'){
