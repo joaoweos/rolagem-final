@@ -7,7 +7,7 @@ Jogo de masmorra cooperativo de João para jogar com os amigos, inspirado em D&D
 2. Roguelike de one-shots: cada run sorteia aventura, puzzles e decisões.
 3. Roleta de raça e classe, nível 3, SRD 5e simplificado.
 4. **Difícil de propósito** (meta: cerca de 50% de vitória no Difícil).
-5. 3D low-poly pixelado, câmera inclinada por cima, pensado primeiro para o celular.
+5. 3D low-poly, câmera inclinada por cima, pensado primeiro para o celular.
 6. Custo zero. Textos originais: nunca copiar one-shots publicadas.
 
 ## Onde ele roda
@@ -35,7 +35,7 @@ Adaptador único: `Rede.entrar(codigo, pid, dados)`, `emitir(topico, payload)`, 
 - `index.html` — layout e CSS; carrega Three.js r128 do cdnjs e os scripts abaixo.
 - `data.js` — `RACAS`, `CLASSES`, `INIMIGOS` (com `falas`, `furiaTxt`, `vel`/`raio`/`alc`), `FALAS`, `ENIGMAS`, `AVENTURAS` (cripta, forja, mare), `DECISOES`, `PUZZLE_TXT`, `epilogo()`.
 - `engine.js` — motor autoritativo do anfitrião. Estado `G`; `Engine.act(acao, pid)`; turnos automáticos via `Engine.precisaAuto()`/`Engine.passoAuto()`. Combate (ações, IA de inimigos/aliados/CPUs, fúria, cargas, fase 2, objetos de arena), movimento (rota em grade com Dijkstra, 1 unidade = 1,5 m, 9 m por turno), puzzles (`enigma`, `ordem`, `luzes`, `portas`, `codigo`) e desafios de tempo (`contas`, `memoria`, `reflexo`: a maior iniciativa escolhe quem joga; `puz_comecar`/`puz_desafio`; CPU resolve por chance; cada run tem um desafio e um puzzle clássico), decisões com votação e flags, `montarRun`.
-- `render.js` — cena Three.js em baixa resolução, modelos low-poly (bonecos de blocos com cabeça grande; traços visuais de raça e classe em `VIS_RACA`/`VIS_CLASSE`, só aparência), salas, transições, efeitos (`Render.fx`), marcações de narração (`Render.cue`), círculo de movimento.
+- `render.js` — cena Three.js nítida (antialias, devicePixelRatio até 2 com teto de ~2,1 megapixels), modelos low-poly (bonecos de blocos com cabeça grande; traços visuais de raça e classe em `VIS_RACA`/`VIS_CLASSE`, só aparência), salas variadas sorteadas pela semente da run (piso, paredes, colunas, adereços por aventura), mini cutscenes (`Render.cinema`: passagem abrindo depois do puzzle, chefe surgindo, chefe morrendo em câmera lenta), transições, efeitos (`Render.fx`), marcações de narração (`Render.cue`), círculo de movimento.
 - `retratos.js` — retratos 2D 32×32 gerados em canvas, com expressões (neutro, bravo, feliz, medo).
 - `config.js` — configuração pública do Supabase (ver acima).
 - `rede.js` — adaptador da sala online (ver acima).

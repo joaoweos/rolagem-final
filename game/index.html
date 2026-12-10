@@ -39,6 +39,10 @@ input[type=text]:focus{outline:2px solid var(--ac2);border-color:var(--ac2)}
 #desafio .runas4{display:grid;grid-template-columns:1fr 1fr;gap:10px}#desafio .runa{min-height:92px;text-align:center;font-size:17px;border-color:var(--cor);color:var(--cor);background:#1a1620;transition:background .08s,color .08s}#desafio .runa.acesa{background:var(--cor);color:#0e0b10;box-shadow:0 0 18px var(--cor)}#desafio .runa:disabled{opacity:1}
 #desafio .trilho{position:relative;height:56px;background:var(--pn2);border:2px solid var(--ln);border-radius:8px;overflow:hidden}#desafio .zona{position:absolute;top:0;bottom:0;background:rgba(111,224,138,.5)}#desafio .cursor{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 8px #fff}
 #desafio .agora{min-height:64px;width:100%;text-align:center;font-size:24px}
+.faixa{position:absolute;left:0;right:0;height:0;background:#000;z-index:4;pointer-events:none;transition:height .45s ease}.faixa.ft{top:0}.faixa.fb{bottom:0}#palco.cine .faixa{height:11%}#palco.cine #ov .tag{visibility:hidden}
+.cartela{position:absolute;left:0;right:0;top:14%;z-index:5;text-align:center;pointer-events:none;opacity:0;padding:0 12px}.cartela.on{animation:cartela 2.8s ease forwards}.cartela b{display:block;font:600 clamp(22px,5.5vw,42px)/1.1 var(--px);color:#f2e6c8;letter-spacing:2px;text-shadow:0 2px 0 #000,0 0 18px rgba(0,0,0,.85)}.cartela small{display:block;margin-top:4px;font:italic 17px var(--tx);color:#d8cdb8;text-shadow:0 1px 0 #000}
+@keyframes cartela{0%{opacity:0;transform:translateY(10px)}14%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.faixa{transition:none}.cartela.on{animation:none;opacity:1}}
 </style>
 </head>
 <body>
