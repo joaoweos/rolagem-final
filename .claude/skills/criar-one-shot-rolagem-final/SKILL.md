@@ -28,6 +28,22 @@ Rolagem Final é o jogo de masmorra cooperativo de João para jogar com os amigo
 5. **Decisões que pesam:** cada opção grava uma flag que muda algo depois (aliado, vantagem/desvantagem no chefe, fase extra, frase do epílogo, final alternativo).
 6. **Difícil e justo:** perigo telegrafado (o chefe avisa antes do golpe em área), pistas no cenário, nada de morte sem aviso.
 
+## Bíblia de mecânicas (obrigatório em toda run nova)
+
+Antes de escrever qualquer sala, leia `references/mecanicas.md` (cópia do doc "Rolagem Final — Bíblia de Mecânicas": 350 mecânicas em 7 categorias, cada uma com referência, como funciona lá, como deve acontecer aqui e se o motor já faz). Toda one-shot nova **bebe dessa fonte e mistura**, para nenhuma run parecer com a anterior:
+
+1. **Cota por run:** 1 puzzle (P), 1 charada (C), 1 mini-game (M), 1 teste de grupo (G), 3 a 4 mecânicas de chefe (B: 1 no chefe do meio, 2 ou 3 no final), 3 decisões (D) e 2 armadilhas (A). Nível 1 pode ficar com metade, mas nunca sem G e sem B.
+2. **Sem repetição:** liste os códigos das 3 one-shots mais recentes em `one-shots/` (seção "Códigos da bíblia" no fim de cada uma) e não use nenhum deles. Também não repita a mesma dupla de categorias na mesma sala da run anterior.
+3. **Mistura:** cada sala importante junta duas categorias (armadilha que vira teste de grupo, charada que dá a senha de um puzzle, decisão que muda o chefe). Pelo menos 2 decisões precisam voltar num chefe ou no epílogo.
+4. **Sorteio de verdade:** escolha entre as entradas que combinam com o tema, mas varie a origem: na mesma run, no máximo 2 referências do mesmo jogo ou série.
+5. **Transforme, não copie:** a referência é só o mecanismo. Troque nome, lugar, motivo e texto (pilar 6 do CLAUDE.md).
+6. **Os 4 jogam:** todo G e todo B precisam dar algo para cada jogador fazer, inclusive quem não é o alvo; com CPUs, elas ocupam os papéis que sobrarem.
+7. **Celular e online:** a mecânica precisa funcionar no mesmo aparelho e na sala online; se uma entrada só funciona online, dê a variante do mesmo aparelho.
+8. **Motor:** entradas "Motor: pronto" entram direto na ficha de conversão; as "Motor: novo" vão para a lista "Precisa de código novo" com esforço P/M/G. Prefira no máximo 2 novas por run, para a run caber numa rodada de implementação.
+9. **Parâmetros sorteados:** números (CD, rodadas, ordem dos sinos, lugar da alavanca) mudam a cada run; escreva a faixa, não um valor fixo, quando o motor puder sortear.
+
+Quando João acrescentar mecânicas ao doc, exporte-o de novo para `references/mecanicas.md` antes de criar a run.
+
 ## Níveis de complexidade
 
 Se João não disser o nível, use o Nível 2 e diga isso no topo.
@@ -58,6 +74,7 @@ Entregue como arquivo Markdown em `one-shots/<slug-do-titulo>.md` (no app Claude
 5. **Puzzles e obstáculos:** como funcionam na tela, que pistas estão espalhadas pelo cenário e as duas formas de resolver. Diga também o que acontece se o grupo errar (dano, inimigos extras, perda de recurso).
 6. **Clímax e desfechos possíveis:** o confronto ou decisão final; as mecânicas do chefe (golpe em área avisado, objetos na arena que dá para destruir, fase 2); cada consequência de cada escolha; recompensas (itens, ouro, lore) e as frases de epílogo por flag.
 7. **Ficha de conversão para o Rolagem Final:** a ponte com o código, descrita abaixo.
+8. **Códigos da bíblia:** a lista dos códigos usados (ex.: `P14, C03, M22, G10, B08, B30, B41, D05, D13, D45, A02, A30`), cada um com a sala em que entrou e como foi transformado em uma linha. A próxima run lê esta seção para não repetir.
 
 ## Ficha de conversão (seção 7)
 
@@ -84,6 +101,8 @@ Quando João pedir ajustes ("deixe o puzzle da Sala 3 mais visual", "crie um fin
 - Algum golpe pode matar sem aviso? Se sim, telegrafe.
 - Nada copiado de aventura publicada e nada repetido das três aventuras do jogo?
 - Textos curtos o bastante para a tela do celular (narrações de até 4 frases)?
+- A cota da bíblia foi cumprida, nenhum código repete as 3 últimas one-shots e a seção "Códigos da bíblia" está no fim?
+- Cada sala importante mistura duas categorias e todos os 4 jogadores têm o que fazer nos testes de grupo e nos chefes?
 
 ## Colocar no jogo
 

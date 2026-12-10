@@ -56,6 +56,6 @@ Cripta 62% / 78% / 20% · Forjas 48% / 63% / 17% · Maré 47% / 84% / 10%.
 
 ## Fluxo de trabalho
 - "auditar" → skill `auditar-rolagem-final` (6 especialistas, 2 sugestões cada, documento em `auditorias/`).
-- Nova aventura → skill `criar-one-shot-rolagem-final` (documento em `one-shots/`).
+- Nova aventura → skill `criar-one-shot-rolagem-final` (documento em `one-shots/`). A skill sorteia e mistura mecânicas da bíblia `.claude/skills/criar-one-shot-rolagem-final/references/mecanicas.md` (cópia do doc https://claude.ai/artifact/QTN92C9PJeMf3f7BePCLe7) e registra os códigos usados no fim de cada one-shot.
 - Implementar um item por vez, simular, testar no navegador, commitar.
 - Pendentes da última auditoria: NAR-2 e MEC-2 (LVL-1 foi substituída pelo movimento no combate). Ideia anotada: "run curta" para one-shots de nível 1 e 2 (`engine.js › montarRun`).
