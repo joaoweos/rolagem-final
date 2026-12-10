@@ -65,9 +65,42 @@ cenario:{
   particulas:'#c8f08a',                    // cor da poeira no ar
   corPoca:'#2fb8c8',                       // se usar 'pocas'
   arena:[{tipo:'trono', x:7.4, z:0, giro:-1.57}, {tipo:'pilar', x:4.8, z:-3}, {tipo:'fogueira', x:5.4, z:0}],
+  props:[{tipo:'velas'}, {tipo:'estandarte', cor:'#6a1e2a'}, {tipo:'mesa'}, {tipo:'barris'}],  // adereços nas bordas de toda sala
 }
 ```
 
 - Chão: `ossos`, `brasas`, `pocas`, `cristais`, `raizes`, `teias`, `moedas`, `folhas`, `cogumelos`, `neve`, `areia`, `trilhos`, `runas`, `pedras`.
 - Arena do chefe final: lista de objetos (os mesmos da cena) na área do chefe, x de 4 a 8. Sem `arena`, entra um estrado com pilares, estandartes e velas na cor de acento.
 - Sem `cenario`, o chão recebe pedras e runas na cor do tema.
+- Adereços de borda (`props`): objetos da lista de cena espalhados junto às paredes de toda sala. Sem `props`, entram barris, caixotes, velas e estátuas neutras (nunca as lápides da cripta).
+
+## Investigação em grupo (`INVESTIGACOES` e `AVENTURAS[id].investigacao`)
+
+Com `investigacao:'quarto'` no pacote, a run ganha uma sala de investigação logo depois da intro. Cada herói escolhe um ponto diferente e rola o teste; as CPUs ficam com os pontos que sobram (depois das pessoas). Cada sucesso vira uma prova no caderno do grupo (`G.flags.provas` e `G.flags.caderno`). Depois o grupo vota a resposta da pergunta.
+
+```js
+const INVESTIGACOES={
+  quarto:{titulo:'O Quarto Trancado', txt:'…', npc:{quem:'npc:brites',exp:'bravo',txt:'…'},
+    pontos:[
+      {nome:'A tranca e a poça', attr:'int', cd:12, prova:'…', falha:'…', aponta:true},   // aponta: ajuda as CPUs a votar certo
+      {nome:'O bilhete na mesa', attr:'int', cd:14, prova:'…', falha:'…', flagOk:'bilhete_falso', flagFalha:'pista_falsa'},
+    ],
+    pergunta:'…', respostas:['Lâmina','Veneno','Frio'], certa:2, flagCerta:'causa_certa', okTxt:'…', erroTxt:'…',
+    cena:{ /* mesmo formato da cena de decisão */ } },
+};
+```
+
+- `prova(G, txt)` (global em data.js) soma uma prova ao caderno; use nos `efeito` das decisões e no `ok` dos puzzles.
+- Uma decisão com `caderno:true` mostra o caderno na tela de voto, e `txt` pode ser uma função `G=>texto` (por exemplo, para listar as provas na acusação).
+
+## Puzzles fixos e com texto da aventura
+
+- `puzzles:['codigo','memoria']`: a run usa esses dois tipos (o 1º e o 2º puzzle), e o 2º sempre acontece.
+- `puzzleTxt:{codigo:{titulo, intro, pista:'Página do diário: ', erro(G,api), ok(G,api), falhou(G,api)}}`: troca título, introdução, prefixo das pistas do `codigo` (ou `item` no lugar de "Porta" no `portas`) e o que acontece ao errar, resolver e falhar. `ok` e `falhou` devolvem o texto narrado; `erro` devolve a linha do registro. As 2 poções de recompensa continuam.
+
+## Ganchos de chefe
+
+- Golpe em área com `alvo:'desafiado'` e `alvos:1`: o chefe mira quem o desafiou (ou o alvo que escolheria); `{alvo}` no `aviso` vira o nome.
+- `extraFinal:G=>['criado_gelado']` no pacote: inimigos a mais no chefe final, conforme as flags.
+- Objeto de arena com efeito próprio precisa de um ramo em `atualizarArena`/`efeitosDeRodada` (engine.js); `escultura` (Severina: +1 de CA e 1 PV por rodada por escultura de pé) é o exemplo mais simples.
+

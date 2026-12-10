@@ -132,6 +132,7 @@ def main():
         A.click('text=Girar a roleta ▸'); time.sleep(1)
         A.locator('button:has-text("Girar a roleta")').first.click(); time.sleep(.5)
         B.locator('button:has-text("Girar a roleta")').first.click(); time.sleep(2)
+        if os.environ.get('AV'): A.evaluate("RF.Engine.get().forcarAv=%s" % json.dumps(os.environ['AV']))  # força a aventura nos testes
         A.click('text=Descer à masmorra ▸'); time.sleep(1.5)
 
         charB = A.evaluate("(()=>{const G=RF.Engine.get(); return G.party.find(id=>G.ents[id].owner===%s);})()" % json.dumps(pidB))
@@ -160,16 +161,16 @@ def main():
                         time.sleep(.35)
                         continue
                 c = pg.locator('#ctrl button:not([disabled])')
-                labels = [c.nth(i).inner_text() for i in range(min(c.count(), 12))]
+                labels = pg.evaluate("[...document.querySelectorAll('#ctrl button:not([disabled])')].slice(0,12).map(b=>b.innerText)")  # de uma vez: a tela pode repintar no meio
                 pri = [i for i, l in enumerate(labels) if l.startswith('Continuar') or l.startswith('Rolar')]
                 if pri: c.nth(pri[0]).click(); agiu = True; time.sleep(.35); continue
-                if G['fase'] == 'decisao' and pg.locator('#ctrl .grade button:not([disabled])').count():
+                if G['fase'] in ('decisao', 'investigacao') and pg.locator('#ctrl .grade button:not([disabled])').count():
                     pg.locator('#ctrl .grade button:not([disabled])').first.click(); agiu = True; time.sleep(.35); continue
                 if pg == A and G['fase'] == 'puzzle':
                     A.evaluate(RESOLVER_PUZZLE); agiu = True
             if not agiu: time.sleep(.5)
             if step % 25 == 0 and G['fase'] == 'combate':
-                print('  diag', step, A.evaluate("(()=>{const G=RF.Engine.get(),T=G.cmb.turno,c=G.ents[T.id]; return [G.cmb.rodada,c.nome,c.lado,c.owner,c.cpu,G.cmb.auto,T.acao,+T.mov.toFixed(1),G.cmb.fim]})()"),
+                print('  diag', step, A.evaluate("(()=>{const G=RF.Engine.get(); if(!G.cmb) return null; const T=G.cmb.turno, c=G.ents[T.id]; return [G.cmb.rodada,c.nome,c.lado,c.owner,c.cpu,G.cmb.auto,T.acao,+T.mov.toFixed(1),G.cmb.fim]})()"),
                       '| A:', A.inner_text('#ctrl')[:70].replace('\n', ' '), '| B:', B.inner_text('#ctrl')[:70].replace('\n', ' '))
         A.screenshot(path='net_A.png'); B.screenshot(path='net_B.png')
         fimA = A.evaluate("RF.Engine.get().fase"); fimB = B.evaluate("RF.UI.G.fase")
