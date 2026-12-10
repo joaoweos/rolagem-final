@@ -108,6 +108,9 @@ Quando João pedir ajustes ("deixe o puzzle da Sala 3 mais visual", "crie um fin
 
 Só implemente quando João pedir ("coloca no jogo", "implementa"). Aí:
 1. Adicione o pacote, os inimigos, as decisões e os textos em `data.js`; modelos 3D dos inimigos novos em `render.js` e retratos em `retratos.js`; mecânicas novas em `engine.js`.
+   - **Toda mecânica "Motor: novo" da lista "Precisa de código novo" é implementada nesse momento**, uma por vez e com um commit para cada: regra em `engine.js`, tela em `ui.js` (funcionando no celular, no mesmo aparelho e na sala online) e efeito visual ou cutscene em `render.js` quando a mecânica for importante.
+   - Escreva cada mecânica de forma genérica, com parâmetros vindos de `data.js` (CD, rodadas, alvos, textos), para que outras runs possam reutilizá-la sem código novo.
+   - Depois de pronta e testada, troque a marca dessa entrada para "Motor: pronto" em `references/mecanicas.md` e no doc da bíblia (se a ferramenta de Docs estiver disponível; se não, avise João), dizendo em uma linha o nome da função ou do tipo no motor.
 2. Rode a simulação em lote (robô jogando 300+ runs no Node com `data.js` e `engine.js`) e mire em cerca de 50% de vitória no Difícil, como as outras aventuras.
 3. Abra no navegador headless (Three.js servido localmente), confira o console e tire prints em 390 px e 1280 px.
 4. Faça commit. Para atualizar o artifact jogável no Claude, João leva os arquivos de `game/` para uma conversa no app Claude (ou o repositório), onde eles são republicados com `publish_files` em modo `patch` no mesmo slug.
