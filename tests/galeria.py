@@ -6,8 +6,8 @@ pref=sys.argv[1] if len(sys.argv)>1 else 'galeria'
 three=open('../node_modules/three/build/three.min.js').read()
 JS=r"""
 (([modo,giro])=>{
-  const TW=56, TH=72, Z=3;           // quadro em pixels do jogo e ampliação
-  const ren=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,alpha:false}); ren.setPixelRatio(1); ren.setSize(TW,TH,false);
+  const TW=120, TH=156, Z=1;         // quadro em pixels (a cena do jogo roda na resolução da tela)
+  const ren=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:false}); ren.setPixelRatio(1); ren.setSize(TW,TH,false);
   const cena=new THREE.Scene(); cena.background=new THREE.Color('#2a2430');
   cena.add(new THREE.HemisphereLight(0xb8bce0,0x3a2a30,.95)); const d=new THREE.DirectionalLight(0xfff0e0,.55); d.position.set(-4,10,6); cena.add(d);
   const chao=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshLambertMaterial({color:'#3a3238'})); chao.rotation.x=-Math.PI/2; cena.add(chao);
