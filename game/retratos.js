@@ -143,16 +143,18 @@ const Retrato=(()=>{
     marina:{nome:'Marina', pele:'#c89a78', corpo:'#2f6f7a', capacete:'cabelo', cabelo:'#1a1a22', fundo:'#142226'},
     mineiro:{nome:'Mineiro', pele:'#b98060', corpo:'#5a4a3a', capacete:'cabelo', cabelo:'#2a2a1c', barba:true, fundo:'#2a2a1e'},
   };
+  // personagens declarados pela aventura em data.js (PERSONAGENS), usados também nos modelos 3D
+  const ext=k=>typeof PERSONAGENS!=='undefined'&&PERSONAGENS[k];
   function de(quem, exp, G){
     exp=exp||'neutro';
     let spec, chave, nome;
-    if(typeof quem==='string'&&quem.indexOf('npc:')===0){ const k=quem.slice(4); spec=NPCS[k]||NPCS.mineiro; chave=quem; nome=spec.nome; }
+    if(typeof quem==='string'&&quem.indexOf('npc:')===0){ const k=quem.slice(4); spec=NPCS[k]||ext(k)||NPCS.mineiro; chave=quem; nome=spec.nome; }
     else { const e=G&&G.ents[quem]; if(!e) return null; nome=e.lado==='jog'?e.nome:e.nome.split(',')[0];
       if(e.lado==='jog'){ spec=specHeroi(e); chave='h:'+e.id+':'+e.raca+e.classe; }
-      else if(e.aliadoKey&&NPCS[e.aliadoKey]){ spec=NPCS[e.aliadoKey]; chave='npc:'+e.aliadoKey; }
-      else { spec=MONSTROS[e.modelo]||MONSTROS.cultista; chave='m:'+e.modelo; } }
+      else if(e.aliadoKey&&(NPCS[e.aliadoKey]||ext(e.aliadoKey))){ spec=NPCS[e.aliadoKey]||ext(e.aliadoKey); chave='npc:'+e.aliadoKey; }
+      else { spec=MONSTROS[e.modelo]||ext(e.modelo)||MONSTROS.cultista; chave='m:'+e.modelo; } }
     const k=chave+':'+exp; if(!cache[k]) cache[k]=desenhar(spec,exp);
     return {img:cache[k], nome};
   }
-  return {de};
+  return {de, NPCS};
 })();
