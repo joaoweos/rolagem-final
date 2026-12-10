@@ -341,6 +341,14 @@ const Render = (()=>{
   function vela(r,cor){ const g=grupo(); const n=2+Math.floor(r()*3); for(let i=0;i<n;i++){ const h=.15+r()*.3, x=(r()-.5)*.4, z=(r()-.5)*.3; add(g,cil(.04,.045,h,M('#e8e0c8'),6),x,h/2,z); const f=add(g,new THREE.Mesh(new THREE.ConeGeometry(.035,.09,5),new THREE.MeshBasicMaterial({color:cor||'#ffcf6a'})),x,h+.05,z); f.userData.chama=true; } return g; }
   function braseiro(r,cor){ const g=grupo(); add(g,cil(.08,.12,.7,M('#2a2a2e'),6),0,.35,0); add(g,cil(.34,.2,.22,M('#3a3a40'),8),0,.78,0); const f=add(g,new THREE.Mesh(new THREE.ConeGeometry(.24,.45,6),new THREE.MeshBasicMaterial({color:cor})),0,1.05,0); f.userData.chama=true; return g; }
   function estatua(r,mat){ const g=grupo(); add(g,box(.9,.5,.9,mat),0,.25,0); const h=humanoide({pele:'#8a8790',corpo:'#7a7780',pernas:'#6a6770',capacete:r()<.5?'elmo':'capuz',arma:r()<.5?'espada':'cajado',escudo:r()<.3}); h.g.position.y=.5; h.g.scale.set(.85,.85,.85); h.mats.forEach(m=>m.color.set('#77747e')); g.add(h.g); return g; }
+  // aventura nova: adereços de borda em AVENTURAS[av].cenario.props (objetos de OBJ); sem isso, um conjunto neutro
+  const OBJ_BAIXO=['velas','barris','caixas','ossos','bau','livro','fogueira','tumulo','poco'];
+  function propsDados(av){
+    const L=AVENTURAS[av]&&AVENTURAS[av].cenario&&AVENTURAS[av].cenario.props;
+    if(!L) return {barril:{r:.4,baixo:true,f:r=>barril(r)}, caixote:{r:.5,baixo:true,f:r=>caixote(r)}, velas:{r:.35,baixo:true,f:r=>vela(r,tema.tocha)}, estatua:{r:.6,f:r=>estatua(r,M(tema.parede))}};
+    const P={}; L.forEach((o,i)=>{ if(typeof o==='string') o={tipo:o}; if(!OBJ[o.tipo]) return; P[o.tipo+i]={r:o.r||.55, baixo:o.baixo!=null?o.baixo:OBJ_BAIXO.includes(o.tipo), f:()=>OBJ[o.tipo](o.cor)}; });
+    return P;
+  }
   const PROPS={
     cripta:{
       caixao:{r:.7, baixo:true, f:r=>{ const g=grupo(), m=M('#3a2a20'); add(g,box(.7,.32,1.5,m),0,.16,0); const t=add(g,box(.74,.08,1.54,M('#4a3626')),0,.36,0); if(r()<.4){ t.rotation.y=.35; t.position.x=.2; } add(g,box(.08,.02,.5,M('#b8a070')),0,.41,.1); add(g,box(.3,.02,.08,M('#b8a070')),0,.41,.2); g.rotation.y=Math.PI/2; return g; }},
@@ -397,7 +405,7 @@ const Render = (()=>{
     if(tipo==='meio') reserva.push([6,-3.4,1.6],[3.6,-3.6,.8],[3.6,3.6,.8]);
     if(tipo==='final') reserva.push([8,0,2],[6,0,2]);
     if(tipo==='puzzle') reserva.push([0,-5,S.p==='portas'?6:S.p==='ordem'?5.6:1.8]);
-    if(tipo==='decisao') reserva.push([2,-3,2.6],[5,-3.4,1.2],[0,-3.6,2.6]);
+    if(tipo==='decisao'||tipo==='investigacao') reserva.push([2,-3,2.6],[5,-3.4,1.2],[0,-3.6,2.6]);
     const livre=(x,z,r)=>!reserva.some(([a,b,c])=>Math.hypot(x-a,z-b)<c+r);
     const ocupa=(x,z,r)=>reserva.push([x,z,r]);
     // ---------- piso ----------
@@ -458,7 +466,7 @@ const Render = (()=>{
     if(layoutCol==='quebradas'){ coluna(-6.6,-4.3); toco(6.6,-4.3); toco(-6.8,4.4); const t=add(sala,cil(.42,.42,1.6,mParede,6),5.2,.42,-3.9); t.rotation.z=Math.PI/2; t.rotation.y=.4; }
     if(layoutCol==='arcos'){ [-4.2,4.2].forEach(x=>{ coluna(x-1.3,-4.8); coluna(x+1.3,-4.8); add(sala,box(3.3,.5,.8,mPedra),x,H-.35,-4.8); }); }
     // ---------- adereços da aventura (nas bordas; os baixos podem ficar na frente) ----------
-    const P=PROPS[av]||PROPS.cripta;
+    const P=PROPS[av]||propsDados(av);
     const kinds=embaralhar(Object.keys(P),rnd).slice(0,ESPECIAL?3:4);
     const vagas=[];
     for(let x=-7.2;x<=7.2;x+=1.2) vagas.push([x,-4.85,'fundo']);
@@ -491,6 +499,7 @@ const Render = (()=>{
     if(tipo==='roleta'){ const kl=new THREE.PointLight('#ffe2c8',2.2,16,1.2); kl.position.set(0,4,5); scene.add(kl); luzes.push(kl); kl.userData.base=2.2; scene.fog=new THREE.Fog('#100c14',10,30); scene.background=new THREE.Color('#100c14'); const anel=new THREE.Mesh(new THREE.RingGeometry(3.2,3.5,40),new THREE.MeshBasicMaterial({color:'#d94f3d',side:THREE.DoubleSide})); anel.rotation.x=-Math.PI/2; add(sala,anel,0,.02,0); anel.userData.gira=true; for(let i=0;i<12;i++){ const a=i/12*Math.PI*2; add(sala,box(.2,.02,.5,new THREE.MeshBasicMaterial({color:'#efe6d2'})),Math.cos(a)*3.9,.02,Math.sin(a)*3.9).rotation.y=-a; } }
     if(tipo==='puzzle') adereçoPuzzle(S.p, ac);
     if(tipo==='decisao') adereçoDecisao(S.d, ac, rnd);
+    if(tipo==='investigacao'&&typeof INVESTIGACOES!=='undefined'&&INVESTIGACOES[S.inv]){ const C={d:'inv:'+S.inv, foco:[2,1.2,-2.6], dist:6, ang:.36, idle:null}; R.dcena=C; cenaDados(null,C,rnd,INVESTIGACOES[S.inv]); }
     // partículas (poeira/brasas)
     const n=90, pos=new Float32Array(n*3); for(let i=0;i<n;i++){ pos[i*3]=(rnd()-.5)*16; pos[i*3+1]=rnd()*4; pos[i*3+2]=(rnd()-.5)*11; }
     const pg2=new THREE.BufferGeometry(); pg2.setAttribute('position',new THREE.BufferAttribute(pos,3));
@@ -692,8 +701,8 @@ const Render = (()=>{
     ossos:(c)=>{ const g=grupo(); for(let i=0;i<10;i++) add(g,box(.25,.06,.06,M(c||'#e6dfca')),(Math.random()-.5)*1,.04+i*.02,(Math.random()-.5)*.8).rotation.y=Math.random()*3; add(g,new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),M(c||'#e6dfca')),0,.25,0); return g; },
     portao:(c)=>{ const g=grupo(), m=M(c||'#3a3a40'); for(let i=0;i<7;i++) add(g,box(.06,2.4,.06,m),-1+i*.33,1.2,0); [.5,1.5,2.3].forEach(y=>add(g,box(2.1,.08,.08,m),0,y,0)); return g; },
   };
-  function cenaDados(d, C, rnd){
-    const D=DECISOES[d]||{}, S=D.cena||{}; C.dados=S; C.objs=[]; C.extras=[];
+  function cenaDados(d, C, rnd, D0){
+    const D=D0||DECISOES[d]||{}, S=D.cena||{}; C.dados=S; C.objs=[]; C.extras=[];
     const pos=(o,i)=>o&&o.x!=null?[o.x,o.z]:VAGAS[i%VAGAS.length];
     // objetos
     (S.objetos||[]).forEach((o,i)=>{ if(typeof o==='string') o={tipo:o}; const f=OBJ[o.tipo]; if(!f) return; const g=f(o.cor); const [x,z]=pos(o,i); g.position.x=x; g.position.z=z; if(o.giro) g.rotation.y=o.giro; sala.add(g); C.objs.push({o,g}); });
@@ -857,7 +866,7 @@ const Render = (()=>{
   };
   function piscarH(h){ h.mats.forEach(m=>m.emissive&&m.emissive.set('#ff2a1a')); setTimeout(()=>h.mats.forEach(m=>m.emissive&&m.emissive.set('#000000')),180); }
   function reagirDecisao(G){
-    const C=R.dcena; if(!C||!G.dec) return; const fn=C.dados?reagirDados:REACAO[C.d]; if(!fn) return;
+    const C=R.dcena; if(!C||!(G.dec||G.inv)) return; const fn=C.dados?reagirDados:REACAO[C.d]; if(!fn) return;
     const o=fn(G.flags||{},C)||{};
     R.cinema({foco:o.foco||C.foco, dist:o.dist||C.dist, ang:o.ang==null?C.ang:o.ang, dur:o.dur||3});
   }
@@ -865,6 +874,7 @@ const Render = (()=>{
   function cenaChegada(G,S){
     const t=S.tipo, av=AVENTURAS[S.av];
     if(t==='entrada') return {foco:[0,1.2,-2.4],dist:10.5,ang:.42,dur:3.4,titulo:av?av.nome:'',sub:'começa a aventura'};
+    if(t==='investigacao'&&R.dcena) return {foco:R.dcena.foco,dist:R.dcena.dist,ang:R.dcena.ang,dur:3,titulo:(INVESTIGACOES[S.inv]||{}).titulo||'',sub:'investigação'};
     if(t==='decisao'&&R.dcena) return {foco:R.dcena.foco,dist:R.dcena.dist,ang:R.dcena.ang,dur:3,titulo:(DECISOES[S.d]||{}).titulo||''};
     if(t==='puzzle'){ const F={enigma:[[0,1.6,-4.6],5.4,.3],codigo:[[0,1.4,-4.6],5.6,.3],portas:[[0,1.3,-4.6],8,.32],ordem:[[0,1.3,-3.8],8.6,.4],luzes:[[0,0,-.4],8,.95],contas:[[0,1.1,-4.4],6.4,.35],memoria:[[0,0,-1.6],8,.85],reflexo:[[0,2.4,-3.4],6.6,.3]}[S.p]||[[0,1.2,-4],7,.4];
       return {foco:F[0],dist:F[1],ang:F[2],dur:3,titulo:G.puz&&G.puz.titulo||''}; }
@@ -887,6 +897,7 @@ const Render = (()=>{
     }
     if(S&&S.id===salaId&&!R.trans&&R.cenaVista!==salaId){ R.cenaVista=salaId; const o=cenaChegada(G,S); if(o) filaCine(o); }
     if(G.fase==='decisao'&&G.dec&&G.dec.sub==='resultado'&&R.dcena&&R.dcena.d===G.dec.id&&R.cenaVista===salaId&&R.decVista!==salaId){ R.decVista=salaId; filaCine(()=>reagirDecisao(G)); }
+    if(G.fase==='investigacao'&&G.inv&&G.inv.sub==='resultado'&&R.dcena&&R.dcena.d==='inv:'+G.inv.id&&R.cenaVista===salaId&&R.decVista!==salaId){ R.decVista=salaId; filaCine(()=>reagirDecisao(G)); }
     const vistos={};
     const emCombate=G.fase==='combate'&&G.cmb;
     R.combate=!!emCombate;

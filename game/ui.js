@@ -261,7 +261,7 @@ function pintar(){
   $('#sub').textContent=(G.aventura&&G.fase!=='lobby'&&G.fase!=='roleta'?AVENTURAS[G.aventura].nome:G.modo==='online'?'sala '+(NET.code||''):'mesmo aparelho')+(G.fase==='combate'&&G.cmb?' · rodada '+G.cmb.rodada:'');
   $('#bLog').hidden=!(G.log&&G.log.length);
   pintarParty(); pintarIni();
-  const f={lobby:pLobby,roleta:pRoleta,cena:pCena,combate:pCombate,puzzle:pPuzzle,decisao:pDecisao,fim:pFim}[G.fase];
+  const f={lobby:pLobby,roleta:pRoleta,cena:pCena,combate:pCombate,puzzle:pPuzzle,decisao:pDecisao,investigacao:pInvestigacao,fim:pFim}[G.fase];
   ctrl.innerHTML=''; if(f) f(G);
   if(UI.verLog) abrirLog();
 }
@@ -621,6 +621,7 @@ function pPuzzle(G){
 // ---------- decisão ----------
 function pDecisao(G){
   const D=G.dec, d=DECISOES[D.id];
+  if(d.caderno) ctrl.appendChild(bloco(caderno(G)));
   if(D.sub==='votando'){
     const vivos=G.party.map(id=>G.ents[id]).filter(c=>c&&Engine.dePe(c));
     ctrl.appendChild(bloco(`<p class="rot">Conselho da mesa: cada um vota em segredo. Vence a maioria; no empate, a maior iniciativa. Quem rolou mais alto no lado vencedor executa a escolha, e se o grupo não for unânime o teste leva −2.</p><div class="log">${vivos.map(c=>`<div>${esc(c.nome)}${c.cpu?' <span class="info">(CPU)</span>':''}: ${D.votos[c.id]!==undefined?'<b>votou ✓</b>':'<span class="info">pensando...</span>'}</div>`).join('')}</div>`));
@@ -636,6 +637,46 @@ function pDecisao(G){
       if(meu&&UI.modo!=='local') ctrl.appendChild(bloco(`<p class="nota">Seu voto: ${esc(d.opcoes[D.votos[meu.id]].txt)}. Esperando os outros...</p>`));
       if(UI.host&&G.modo==='online'){ const aus=vivos.filter(c=>!c.cpu&&D.votos[c.id]===undefined&&!controla(c)); aus.forEach(c=>ctrl.appendChild(botao('Votar no lugar de '+esc(c.nome)+' (ausente)','sec',()=>{ UI.assumir[c.id]=true; pintar(); }))); }
     }
+    return;
+  }
+  continuar();
+}
+// ---------- investigação em grupo ----------
+const sinalM=n=>(n>=0?'+':'')+n;
+function caderno(G){
+  const c=(G.flags&&G.flags.caderno)||[];
+  return `<p class="rot">Caderno de provas (${c.length})</p><div class="log">${c.length?c.map(x=>'<div>• '+esc(x)+'</div>').join(''):'<div class="info">Nenhuma prova ainda.</div>'}${G.flags&&G.flags.pista_falsa?'<div class="info">• Um bilhete com o nome de Ramiro (será verdade?)</div>':''}</div>`;
+}
+function pInvestigacao(G){
+  const V=G.inv, I=INVESTIGACOES[V.id];
+  const vivos=G.party.map(id=>G.ents[id]).filter(c=>c&&Engine.dePe(c));
+  const dono=i=>{ const id=Object.keys(V.escolhas).find(k=>V.escolhas[k]===i); return id&&G.ents[id]; };
+  if(V.sub==='escolhendo'){
+    ctrl.appendChild(bloco(`<p class="rot">Cada um examina um ponto diferente e faz o teste indicado. As CPUs ficam com os pontos que sobrarem.</p><div class="log">${I.pontos.map((p,i)=>{ const d=dono(i); return `<div>${esc(p.nome)} <span class="info">(${ATTR_NOME[p.attr]}, CD ${p.cd})</span>${d?' — <b>'+esc(d.nome)+'</b>':''}</div>`; }).join('')}</div>`));
+    const pend=vivos.filter(c=>!c.cpu&&V.escolhas[c.id]===undefined&&controla(c));
+    if(pend.length){
+      const c=pend[0];
+      ctrl.appendChild(bloco(`<p class="rot">${UI.modo==='local'&&vivos.filter(x=>!x.cpu).length>1?'Vez de ':'Onde você vai olhar, '}<b style="color:var(--ink)">${esc(c.nome)}</b>? <span class="info">(For ${sinalM(c.mod.for)}, Int ${sinalM(c.mod.int)}, Sab ${sinalM(c.mod.sab)})</span></p>`));
+      const g=document.createElement('div'); g.className='grade';
+      I.pontos.forEach((p,i)=>{ if(!dono(i)) g.appendChild(botao(esc(p.nome)+' <span class="info">'+ATTR_NOME[p.attr].slice(0,3)+' CD '+p.cd+'</span>','',()=>agir({t:'inv_escolher',char:c.id,i}))); });
+      ctrl.appendChild(g);
+    } else {
+      ctrl.appendChild(bloco('<p class="nota">Esperando os outros escolherem...</p>'));
+      if(UI.host&&G.modo==='online'){ vivos.filter(c=>!c.cpu&&V.escolhas[c.id]===undefined&&!controla(c)).forEach(c=>ctrl.appendChild(botao('Escolher no lugar de '+esc(c.nome)+' (ausente)','sec',()=>{ UI.assumir[c.id]=true; pintar(); }))); }
+    }
+    return;
+  }
+  ctrl.appendChild(bloco(caderno(G)));
+  if(V.sub==='votando'){
+    ctrl.appendChild(bloco(`<p class="rot">Votação da causa: cada um vota em segredo; vence a maioria.</p><div class="log">${vivos.map(c=>`<div>${esc(c.nome)}${c.cpu?' <span class="info">(CPU)</span>':''}: ${V.votos[c.id]!==undefined?'<b>votou ✓</b>':'<span class="info">pensando...</span>'}</div>`).join('')}</div>`));
+    const pend=vivos.filter(c=>!c.cpu&&V.votos[c.id]===undefined&&controla(c));
+    if(pend.length){
+      const c=pend[0];
+      ctrl.appendChild(bloco(`<p class="rot">${UI.modo==='local'&&vivos.filter(x=>!x.cpu).length>1?'Passe o aparelho para ':'Seu voto, '}<b style="color:var(--ink)">${esc(c.nome)}</b></p>`));
+      const g=document.createElement('div'); g.className='grade';
+      I.respostas.forEach((r,i)=>g.appendChild(botao(esc(r),'',()=>agir({t:'inv_votar',char:c.id,i}))));
+      ctrl.appendChild(g);
+    } else if(UI.host&&G.modo==='online'){ vivos.filter(c=>!c.cpu&&V.votos[c.id]===undefined&&!controla(c)).forEach(c=>ctrl.appendChild(botao('Votar no lugar de '+esc(c.nome)+' (ausente)','sec',()=>{ UI.assumir[c.id]=true; pintar(); }))); }
     return;
   }
   continuar();
