@@ -102,10 +102,75 @@ const INIMIGOS = {
   fole:{nome:'Fole da Fornalha', ca:12, pv:10, des:0, vel:0, ataques:[], objeto:true, imune:['fogo','veneno','psiquico'], modelo:'fole'},
   runa:{nome:'Runa do Poço', ca:12, pv:10, des:0, vel:0, ataques:[], objeto:true, imune:['veneno','psiquico'], modelo:'runa'},
 
+  // O Casamento do Sangue Frio
+  guarda_ferrau:{nome:'Guarda Ferrau', ca:13, pv:16, des:1, alc:2, ataques:[{nome:'Alabarda',bonus:4,dano:'1d10+2',tipo:'cortante'}], modelo:'guarda_ferrau'},
+  guarda_valdrigo:{nome:'Guarda Valdrigo', ca:14, pv:13, des:1, ataques:[{nome:'Espada',bonus:4,dano:'1d8+2',tipo:'cortante'}], modelo:'guarda_valdrigo'},
+  criado_gelado:{nome:'Criado Gelado', ca:12, pv:11, des:1, vel:5, ataques:[{nome:'Mãos frias',bonus:3,dano:'1d6+1',tipo:'frio'}], resist:['frio'], modelo:'criado_gelado'},
+  sentinela_gelo:{nome:'Sentinela de Gelo', ca:15, pv:28, des:0, ataques:[{nome:'Machado',bonus:5,dano:'1d10+3',tipo:'cortante'}],
+    hab:[{id:'geada',nome:'Rajada de Geada',tipo:'area',save:'con',cd:13,dano:'2d8',dtipo:'frio',alvos:3,recarga:5,aviso:'A viseira da armadura solta uma névoa branca que escorre pelo chão.'}],
+    resist:['frio','veneno'], vuln:['contundente'], modelo:'sentinela_gelo'},
+  ramiro:{nome:'Ramiro Ferrau, o Duelista', chefe:true, ca:16, pv:52, des:3, multi:2,
+    ataques:[{nome:'Florete',bonus:6,dano:'1d8+3',tipo:'perfurante'},{nome:'Adaga',bonus:6,dano:'1d4+3',tipo:'perfurante'}],
+    hab:[{id:'estocada',nome:'Estocada do Duelista',tipo:'area',alvo:'desafiado',save:'des',cd:14,dano:'4d8',dtipo:'perfurante',alvos:1,raio:.5,recarga:4,aviso:'Ramiro aponta o florete para o peito de {alvo} e recua um passo, medindo a distância.'}],
+    modelo:'ramiro', furiaTxt:'Ramiro arranca o gibão e joga longe. O florete passa a ser um borrão.', falas:{inicio:'Ninguém enforca um Ferrau. Em guarda!', furia:'Primeiro sangue foi seu. O último vai ser meu!', morte:'Basta... eu me rendo. Mas eu não matei ninguém.'}},
+  severina:{nome:'Severina, a Avó de Gelo', chefe:true, final:true, ca:15, pv:72, des:2, multi:1,
+    ataques:[{nome:'Leque de Gelo',bonus:6,dano:'2d6+3',tipo:'frio',dist:true}],
+    hab:[{id:'sopro',nome:'Sopro do Inverno',tipo:'area',save:'con',cd:14,dano:'3d6+2',dtipo:'frio',alvos:5,recarga:5,raio:3.5,aviso:'Severina abre o leque de renda, e a geada sobe pelas paredes em direção a vocês.'},
+         {id:'beijo',nome:'Beijo do Inverno',tipo:'toque',bonus:5,dano:'3d10',dtipo:'frio',recarga:6},
+         {id:'criados',nome:'Criados da Casa',tipo:'invocar',criatura:'criado_gelado',n:2,quando:.5}],
+    leg:1, resist:['frio'], modelo:'severina', furiaTxt:'O sino da mansão bate cinco horas. A geada cobre o teto inteiro, e os olhos de Severina ficam brancos.',
+    falas:{inicio:'Vocês desceram até a minha coleção. Que gentileza ocuparem os lugares vagos.', furia:'O amanhecer não vai chegar para vocês. Eu paro o tempo aqui embaixo!', morte:'Está... quente... por que está tão quente...'},
+    fase2:{cond:f=>f.acusacao!=='severina', pv:.5, texto:'Severina tira a pele velha como um xale de geada [[tremor]]e se ergue jovem, de vestido de noiva branco. "Vocês demoraram demais."'}},
+  escultura:{nome:'Escultura de Gelo', ca:12, pv:10, des:0, vel:0, ataques:[], objeto:true, imune:['veneno','psiquico'], vuln:['fogo'], modelo:'escultura'},
+
   // NPCs aliados / traidores
   tobias:{nome:'Tobias, o Coveiro', ca:12, pv:24, des:1, ataques:[{nome:'Pá',bonus:4,dano:'1d8+2',tipo:'contundente'}], modelo:'npc', cor:'#6b5a44'},
   pip:{nome:'Pip, o Desertor', ca:13, pv:14, des:3, ataques:[{nome:'Bomba de fuligem',bonus:5,dano:'2d6',tipo:'fogo',dist:true}], modelo:'kobold'},
   marina:{nome:'Marina', ca:11, pv:18, des:2, ataques:[{nome:'Arpão',bonus:4,dano:'1d8+2',tipo:'perfurante'}], modelo:'npc', cor:'#2f6f7a'},
+  guarda_aliado:{nome:'Guarda Ferrau', ca:13, pv:18, des:1, ataques:[{nome:'Espada',bonus:4,dano:'1d8+2',tipo:'cortante'}], modelo:'guarda_ferrau'},
+  guarda_aliado_v:{nome:'Guarda Valdrigo', ca:13, pv:18, des:1, ataques:[{nome:'Espada',bonus:4,dano:'1d8+2',tipo:'cortante'}], modelo:'guarda_valdrigo'},
+};
+
+// ---------- Personagens declarados pelas aventuras (retrato 2D e modelo 3D; ver references/cenas.md) ----------
+const PERSONAGENS={
+  severina:{nome:'Severina', pele:'#dfe6ee', corpo:'#8ab8d8', capacete:'cabelo', cabelo:'#f2f2f2', olho:'#9ad8ff', fundo:'#141e2a', manto:true, saia:true, capa:'#c8e4f4', escala:1.05, olhosBrilham:'#cfeeff'},
+  ramiro:{nome:'Ramiro', pele:'#c89a78', corpo:'#2f4a7a', detalhe:'#cfe0f0', capacete:'cabelo', cabelo:'#1a1a1a', barba:true, fundo:'#141a2a', arma:'espada'},
+  isolda:{nome:'Isolda', pele:'#f0cfb4', corpo:'#e8dcc4', capacete:'cabelo', cabelo:'#c8542a', cabeloLongo:true, saia:true, fundo:'#2a1e1a'},
+  brites:{nome:'Dona Brites', pele:'#c8a07a', corpo:'#6a1e2a', detalhe:'#c8c8d0', capacete:'cabelo', cabelo:'#9a9a9a', saia:true, fundo:'#2a141a'},
+  lirio:{nome:'Lírio', pele:'#8a5a3a', corpo:'#e8e4da', pernas:'#3a2e28', capacete:'cabelo', cabelo:'#141010', arma:'alaude', fundo:'#1e1a26'},
+  quiteria:{nome:'Quitéria', pele:'#5a3a26', corpo:'#e8e4da', capacete:'cabelo', cabelo:'#b8322a', largura:1.2, fundo:'#2a1e14'},
+  odete:{nome:'Odete', pele:'#d8e4ea', corpo:'#6a6a72', capacete:'cabelo', cabelo:'#d8c890', olhosBrilham:'#e8f8ff', fundo:'#1a1e24'},
+  bastiao:{nome:'Bastião', pele:'#b07a52', corpo:'#4a3a2a', capacete:'chapeu_pena', cabelo:'#5a3a1c', barba:true, fundo:'#1e1a14'},
+  teodoro:{nome:'Teodoro', pele:'#c8d8e4', corpo:'#6a1e2a', detalhe:'#c8c8d0', capacete:'cabelo', cabelo:'#3a2a1a', fundo:'#141a22'},
+  guarda_ferrau:{nome:'Guarda Ferrau', pele:'#d8b08a', corpo:'#2f4a7a', detalhe:'#cfe0f0', capacete:'elmo', arma:'lanca', tabardo:true, fundo:'#141a2a'},
+  guarda_valdrigo:{nome:'Guarda Valdrigo', pele:'#b98a6a', corpo:'#6a1e2a', detalhe:'#c8c8d0', capacete:'elmo', arma:'espada', escudo:true, tabardo:true, fundo:'#2a141a'},
+  criado_gelado:{nome:'Criado Gelado', pele:'#bcd4e4', corpo:'#5a5a64', capacete:'cabelo', cabelo:'#e8f0f4', olhosBrilham:'#ffffff', curvado:true, fundo:'#1a1e24'},
+  sentinela_gelo:{nome:'Sentinela de Gelo', pele:'#bfe4ff', corpo:'#8aaac8', detalhe:'#e8f8ff', capacete:'elmo_escuro', olhosBrilham:'#e8f8ff', arma:'machado', escudo:true, escala:1.2, fundo:'#141e2a'},
+  escultura:{nome:'Escultura de Gelo', pele:'#cfeeff', corpo:'#bfe4ff', pernas:'#bfe4ff', capacete:'cabelo', cabelo:'#e8f8ff', fundo:'#1a2430'},
+};
+PERSONAGENS.guarda_aliado=PERSONAGENS.guarda_ferrau; PERSONAGENS.guarda_aliado_v=PERSONAGENS.guarda_valdrigo;
+
+// ---------- Investigação em grupo (nó 'investigacao' do motor) ----------
+// Cada herói examina um ponto diferente (teste de atributo); depois o grupo vota a resposta da pergunta.
+// pontos: {nome, attr, cd, prova, falha, flagOk?, flagFalha?, aponta? (ajuda as CPUs a votar certo)}
+const INVESTIGACOES={
+  quarto:{titulo:'O Quarto Trancado',
+    txt:'Meia-noite e meia. A porta arrombada pende de uma dobradiça, e a tranca de ferro está caída no chão, dentro de uma poça. Teodoro está sentado na poltrona, com geada nos cílios. Uma mesinha com um bilhete, uma lareira apagada, uma janela com grade. Cada um examina uma coisa diferente: escolham onde olhar.',
+    npc:{quem:'npc:brites',exp:'bravo',txt:'Olhem bem. E depois me digam quem fez isso com o meu filho.'},
+    pontos:[
+      {nome:'A tranca e a poça', attr:'int', cd:12, prova:'A tranca caiu sozinha. Alguém a deixou apoiada numa cunha de gelo.', falha:'só ferro molhado e uma poça que não devia estar ali.', aponta:true},
+      {nome:'O corpo', attr:'sab', cd:13, prova:'Não há ferida nem veneno. O sangue dele congelou nas veias.', falha:'a pele está fria demais para dizer qualquer coisa.', aponta:true},
+      {nome:'O tapete e a lareira', attr:'sab', cd:12, prova:'Serragem molhada no tapete. Gelo se guarda em serragem.', falha:'cinza velha e um tapete pisoteado por meia casa.'},
+      {nome:'O bilhete na mesa', attr:'int', cd:14, prova:'Esta letra não é de Teodoro. O bilhete foi plantado.', falha:'o bilhete diz "Ramiro, ao amanhecer, no jardim". Parece uma prova contra Ramiro.', flagOk:'bilhete_falso', flagFalha:'pista_falsa'},
+      {nome:'A janela', attr:'for', cd:12, prova:'A grade está intacta e coberta de geada só por dentro.', falha:'a grade não cede. Ninguém entrou por aqui, ou ninguém que dê para saber.'},
+    ],
+    pergunta:'Com as provas na mesa, o grupo precisa decidir: do que Teodoro morreu?',
+    respostas:['Lâmina','Veneno','Frio'], certa:2, flagCerta:'causa_certa',
+    okTxt:'Frio. Um frio que não vem da tempestade. Saber com o que estão lidando vai dar ao grupo vantagem no primeiro ataque contra quem fez isso.',
+    erroTxt:'A conclusão não convence nem vocês mesmos. Lá fora, o trovão parece rir.',
+    cena:{ npc:{quem:'teodoro',pose:'deitado',x:2.4,z:-3},
+      objetos:[{tipo:'mesa',x:2.4,z:-3,principal:true,cor:'#5a3a2a'},{tipo:'alavanca',x:-.4,z:-2.6,cor:'#6a6a72'},{tipo:'livro',x:4.4,z:-2.4,cor:'#e8dcc4'},{tipo:'fogueira',x:4.6,z:-4,cor:'#3a3a3a'},{tipo:'portao',x:.6,z:-4.2,cor:'#cfeeff'}],
+      reacoes:{'causa_certa':['brilha','luz'], '*':['apaga','tremor']} } },
 };
 
 
@@ -220,11 +285,97 @@ const AVENTURAS = {
       derrota:f=>'A lua nova termina, e mais nomes entram na lista de quem caminhou para o mar. Dizem que agora, lá no fundo, os cânticos têm vozes novas.',
     },
   },
+  casamento: {
+    nome:'O Casamento do Sangue Frio',
+    tema:{chao:'#3a2a26',chao2:'#2e221f',parede:'#3a1e26',tocha:'#ffcf8a',neblina:'#100b12',acento:'#9ad8ff'},
+    simbolos:['Anel','Taça','Rosa','Floco'],
+    intro:'A tempestade derrubou a ponte, e o Solar de Pedra-Alva ficou isolado com dois clãs que se odeiam e um banquete de noivado pela metade. À meia-noite, o noivo não desce para o brinde: a porta do quarto está trancada por dentro, e Teodoro Valdrigo está morto, [[escurece]]frio como pedra. Os Valdrigo e os Ferrau apontam as espadas para os únicos estranhos da casa: vocês. A guarda chega ao amanhecer, e alguém vai para a forca.',
+    lacaios:['guarda_ferrau','guarda_valdrigo','criado_gelado'], elite:'sentinela_gelo', meio:'ramiro', final:'severina',
+    salas:[
+      'A galeria dos retratos, uma hora da manhã. Todos os quadros têm os olhos riscados pelo lado rival. Numa moldura, uma página molhada do diário de Teodoro. [[surgem]]Guardas das duas casas cruzam o corredor e param ao ver vocês.',
+      'A escadaria das armas, duas horas. Uma das armaduras está cheia de gelo por dentro [[tremor]]e começa a descer os degraus.',
+      'O corredor das janelas, três e meia. A chuva entra pelos vidros quebrados [[tochas]]e apaga metade das velas.',
+      'O jardim de inverno, quatro horas. Plantas mortas de frio [[surgem]]e criados de pele azul cortando o caminho.',
+    ],
+    meioTxt:'No salão de baile, sob o lustre que balança, [[surgem]]Ramiro Ferrau desembainha o florete. "Um Valdrigo morto e um bilhete com o meu nome. Que conveniente. Ninguém enforca um Ferrau. Em guarda!"',
+    finalTxt:f=>'A casa de gelo. [[escurece]]Blocos de gelo em serragem, ganchos no teto e uma galeria de gente congelada de olhos abertos. Dona Severina se vira devagar, com o leque de renda coberto de geada. '+(f.acusacao==='severina'?'"Então as duas famílias concordaram em alguma coisa. Que pena que vão morrer juntas."':'"Vocês desceram até a minha coleção. Que gentileza ocuparem os lugares vagos."'),
+    arena:{obj:'escultura', pos:[[6,-3],[6.8,0],[6,3]]},
+    extraFinal:G=>G.flags.conselho==='criada'?['criado_gelado']:[],
+    decisoes:['cartas','musico','criados'], obrigatoria:'cartas',
+    preChefe:'acusacao',
+    investigacao:'quarto',
+    puzzles:['codigo','memoria'],
+    puzzleTxt:{
+      codigo:{titulo:'O Cofre de Teodoro', pista:'Página do diário: ',
+        intro:'No escritório de Teodoro, um cofre de ferro na parede tem três rodas de números, de 0 a 9, sem repetir dígitos. As páginas arrancadas do diário que vocês juntaram pela casa falam do código:',
+        erro:(G,api)=>'O puxador esconde uma agulha. '+api.danoTodos('1d6','veneno',{save:'con',cd:12}),
+        ok:(G)=>{ G.flags.diario=true; prova(G,'Diário de Teodoro: a avó Ferrau tem uma sala lá embaixo.'); return 'O cofre abre com um estalo. Dentro, duas poções de cura e o diário inteiro de Teodoro. A última página: "Fui buscar gelo para o brinde. A avó Ferrau tem uma sala lá embaixo que eu nunca devia ter visto. Amanhã conto a Isolda." Mais uma prova para o caderno.'; },
+        falhou:(G,api)=>'A agulha acerta mais uma vez, e o cofre trava de vez. '+api.danoTodos('2d6','veneno',{save:'con',cd:12})+' O diário fica lá dentro.'},
+      memoria:{titulo:'A Caixa de Música',
+        intro:'Uma caixa de música do tamanho de uma mesa, com quatro bonequinhos: o Anel, a Taça, a Rosa e o Floco. Atrás dela, uma porta de serviço trancada desce ao porão. Quando alguém gira a manivela, os bonecos dançam uma sequência. Quem repetir a dança abre a porta.',
+        erro:(G,api)=>{ const c=G.ents[G.puz.desafiante]; if(!c) return 'A caixa dá corda sozinha.'; const d=api.dano(c,'1d6','frio'); return 'A caixa dá corda sozinha e solta uma lâmina de gelo em '+c.nome+' ('+d+' de dano).'; },
+        ok:()=>'A última nota soa, e a porta de serviço destranca sozinha. No fundo da caixa, num compartimento escondido, duas poções de cura.',
+        falhou:(G,api)=>'A caixa range e emperra. Vocês arrombam a porta de serviço no ombro, e o barulho desce o porão inteiro. Uma rajada de frio sobe da escada. '+api.danoTodos('2d6','frio',{save:'con',cd:13})},
+    },
+    cenario:{chao:['pocas','cristais'], corPoca:'#4a6a8a', particulas:'#cfe8ff',
+      props:[{tipo:'velas'},{tipo:'estandarte',cor:'#6a1e2a'},{tipo:'estandarte',cor:'#2f4a7a'},{tipo:'mesa',cor:'#4a2e22'},{tipo:'estatua',cor:'#8a8a94'},{tipo:'barris'},{tipo:'caixas',cor:'#6a4a32'}],
+      arena:[{tipo:'caixas',x:4.6,z:-3.8,cor:'#8a6a44'},{tipo:'caixas',x:4.6,z:3.6,cor:'#8a6a44'},{tipo:'estatua',x:7.8,z:-1.6,cor:'#bfe4ff'},{tipo:'estatua',x:7.8,z:1.6,cor:'#bfe4ff'},{tipo:'cristal',x:8.2,z:0,cor:'#9ad8ff'}]},
+    finais:{
+      vitoria:f=>epilogo('O sol nasce sobre a ponte quebrada, e a guarda do vale encontra a casa de gelo derretendo.',[
+        {severina:'As duas famílias assinaram juntas o depoimento contra a avó, a primeira coisa que fizeram juntas em cem anos.', duvida:'Ninguém nunca acreditou de todo na história, mas ninguém mais desceu ao porão.', ramiro:'Ramiro foi levado acorrentado e só foi solto no inverno seguinte, quando o gelo do porão revelou o resto da verdade.', brites:'Dona Brites perdeu o filho e o nome na mesma noite, e os Valdrigo nunca perdoaram ninguém.', isolda:'Isolda foi presa no dia do próprio casamento e ainda escreve cartas da torre da guarda.'}[f.acusacao],
+        {queimadas:'Isolda nunca contou o que estava escrito nas cartas, e nunca precisou.', tomadas:'As cartas de Isolda viraram fofoca em três vilas.', lidas:'Lírio e Isolda nunca mais se falaram em público.'}[f.cartas],
+        {escondido:'Dizem que um alaúde toca toda noite numa estalagem do outro lado do vale, e que a noiva da história dança ao lado dele.', interrogado:'Dizem que um alaúde toca toda noite numa estalagem do outro lado do vale, e que a noiva da história dança ao lado dele.', entregue:f.acusacao==='severina'?'Os Valdrigo soltaram Lírio ao meio-dia, sem pedir desculpas.':'O alaúde de Lírio ficou pendurado na galeria dos retratos.', fugiu:'Ninguém achou Lírio na tempestade. Às vezes, alguém jura ouvir música no vale.'}[f.musico],
+        {criada:'Odete derreteu junto com a casa de gelo, e só sobrou o uniforme cinza.', cozinheira:'Quitéria virou a cozinheira das duas famílias, e é a única pessoa que as duas obedecem.', cocheiro:'Bastião conta a história do porão a quem pagar a bebida.'}[f.conselho],
+      ]),
+      derrota:f=>'Ao amanhecer, a guarda encontra o Solar de Pedra-Alva em silêncio e a casa de gelo cheia. Na galeria de Severina há agora mais estátuas, de olhos abertos, com as armas de vocês nas mãos.',
+    },
+  },
 };
 
 // ---------- Decisões ----------
 // opcoes: {txt, teste:{attr,cd}?, efeito(ctx) => texto}. ctx: {G, ch, ok, api}
+// soma uma prova ao caderno do grupo (O Casamento do Sangue Frio)
+function prova(G,txt){ G.flags.provas=(G.flags.provas||0)+1; (G.flags.caderno=G.flags.caderno||[]).push(txt); }
 const DECISOES = {
+  // ---------- O Casamento do Sangue Frio ----------
+  cartas:{titulo:'As Cartas da Noiva', npc:{quem:'npc:isolda',exp:'medo',txt:'Por favor, não leiam. Não tem nada a ver com Teodoro.'},
+    txt:'Na biblioteca, a lareira está acesa. Isolda Ferrau, a noiva, está ajoelhada diante do fogo, jogando cartas amarradas com fita nas chamas, uma por uma. Quando vê vocês, aperta o maço contra o peito. Isolda vai lembrar do que vocês fizerem agora.',
+    cena:{ npc:{quem:'isolda',pose:'ajoelhado',x:2,z:-2.4}, objetos:[{tipo:'fogueira',x:2,z:-3.4,principal:true},{tipo:'mesa',x:4.4,z:-3},{tipo:'velas',x:.4,z:-3.2}],
+      reacoes:{'cartas=queimadas':['fogo','aceno','junta'], 'cartas=tomadas':['pega','triste'], 'cartas=queimadas_sem_conversa':['fogo','dano'], 'cartas=lidas':['bravo','foge']} },
+    opcoes:[
+      {txt:'Deixá-la queimar as cartas', efeito:({G})=>{ G.flags.cartas='queimadas'; prova(G,'Isolda viu a avó descer ao porão à meia-noite.'); return 'Vocês esperam em silêncio até a última carta virar cinza. Isolda enxuga o rosto e fala baixo: "A vovó desceu ao porão à meia-noite. Ela sempre desce quando alguém some." Mais uma prova para o caderno.'; }},
+      {txt:'Tomar as cartas como prova (Destreza, CD 12)', teste:{attr:'des',cd:12}, efeito:({G,ok,ch,api})=>{ if(ok){ G.flags.cartas='tomadas'; return ch.nome+' puxa o maço do fogo antes que pegue. São cartas de amor, e não para Teodoro: para um tal de Lírio, o músico da festa. Isolda cobre o rosto e não diz mais nada.'; } G.flags.cartas='queimadas_sem_conversa'; const d=api.dano(ch,'1d4','fogo'); return ch.nome+' enfia a mão nas chamas e só tira fuligem ('+d+' de dano de fogo). As cartas queimam, e Isolda sai correndo da biblioteca.'; }},
+      {txt:'Ler as cartas em voz alta para as duas famílias', efeito:({G})=>{ G.flags.cartas='lidas'; return 'Vocês leem. As cartas são para Lírio, o músico. Na sala ao lado, as duas famílias ouvem tudo. Os Valdrigo querem a cabeça do rapaz, e Ramiro Ferrau sai batendo a porta, vermelho de vergonha pela irmã. Ele vai lutar com mais raiva.'; }},
+    ]},
+  musico:{titulo:'O Músico no Sótão', npc:{quem:'npc:lirio',exp:'medo',txt:'Eu não matei ninguém! Eu vi uma senhora no corredor!'},
+    txt:'No sótão, entre baús e móveis cobertos por lençóis, goteiras pingam em baldes. Atrás de um espelho velho, um rapaz magro com um alaúde nas costas levanta as mãos: Lírio, o músico. "Eu só toco alaúde! Eu nem sei segurar uma faca direito!"',
+    cena:{ npc:{quem:'lirio',pose:'medo'}, objetos:[{tipo:'caixas',x:3.8,z:-3.4},{tipo:'barris',x:.4,z:-3.4},{tipo:'estatua',x:2,z:-3.6,cor:'#6a6a72'}],
+      reacoes:{'musico=escondido':['aceno','some'], 'musico=entregue':['triste','vai_embora'], 'musico=interrogado':['aceno','triste'], 'musico=fugiu':['foge','tremor']} },
+    opcoes:[
+      {txt:'Escondê-lo até o amanhecer', efeito:({G})=>{ G.flags.musico='escondido'; prova(G,'Lírio viu uma senhora de branco com as mãos soltando fumaça de frio.'); return 'Vocês cobrem Lírio com um lençol e prometem voltar. Antes, ele conta: "Tinha uma senhora no corredor, de branco. As mãos dela soltavam fumaça de frio." Mais uma prova para o caderno.'; }},
+      {txt:'Entregá-lo aos Valdrigo', efeito:({G,api})=>{ G.flags.musico='entregue'; api.pularProximoCombate(); return 'Os guardas Valdrigo levam Lírio pelos braços. A ala deles se acalma, satisfeita com um culpado, e deixa vocês passarem sem briga pelo próximo corredor.'; }},
+      {txt:'Interrogá-lo com dureza (Sabedoria, CD 14)', teste:{attr:'sab',cd:14}, efeito:({G,ok})=>{ if(ok){ G.flags.musico='interrogado'; prova(G,'Lírio viu uma senhora de branco com as mãos soltando fumaça de frio.'); return 'Vocês apertam o rapaz até ele parar de tremer e contar tudo: uma senhora de branco no corredor, à meia-noite, com as mãos soltando fumaça de frio. Depois ele se esconde no sótão. Mais uma prova para o caderno.'; } G.flags.musico='fugiu'; return 'A pressão é demais. Lírio empurra o espelho, abre a janela do sótão e se joga na tempestade. Quando vocês olham, só há chuva.'; }},
+    ]},
+  criados:{titulo:'Os Três Criados', npc:{quem:'npc:quiteria',exp:'neutro',txt:'A patroa velha pediu gelo às onze. Gelo, numa noite dessas!'},
+    txt:'Na ala dos criados, um sino de chamada para cada cômodo da casa. Três criados esperam para depor, e cada um conta uma história. Quitéria, a cozinheira: a patroa velha pediu gelo às onze. Odete, a criada: viu Dona Brites saindo do quarto com a chave na mão. Bastião, o cocheiro: a porta da casa de gelo range na terceira dobradiça, e quem passa pela esquerda não é visto. As mãos de Odete estão azuladas, e soltam um fiozinho de vapor frio. Em quem vocês acreditam?',
+    cena:{ npc:{quem:'quiteria',pose:'em_pe',x:.8,z:-2.6}, extras:[{quem:'odete',x:2.4,z:-2.8},{quem:'bastiao',x:4,z:-2.6}], objetos:[{tipo:'mesa',x:2.4,z:-3.8},{tipo:'velas',x:4.8,z:-3.6}],
+      reacoes:{'conselho=cozinheira':['comemora','extras_fogem'], 'conselho=criada':['triste','extras_fogem','apaga:1'], 'conselho=cocheiro':['extras_juntam']} },
+    opcoes:[
+      {txt:'Acreditar em Quitéria, a cozinheira', efeito:({G})=>{ G.flags.conselho='cozinheira'; prova(G,'Quitéria: a patroa velha pediu gelo às onze.'); return 'Quitéria cruza os braços, satisfeita. "Gelo, numa noite dessas. Quem pede gelo numa tempestade?" Odete some pelo corredor sem fazer barulho. Mais uma prova para o caderno.'; }},
+      {txt:'Acreditar em Odete, a criada', efeito:({G})=>{ G.flags.conselho='criada'; return 'Odete agradece com um sorriso de lábios roxos e desce para o porão "para buscar a chave reserva". Ela não volta. A suspeita sobre Dona Brites fica no ar.'; }},
+      {txt:'Acreditar em Bastião, o cocheiro', efeito:({G})=>{ G.flags.conselho='cocheiro'; G.flags.vant_chefe=true; return 'Bastião abaixa a voz: "Terceira dobradiça. Pela esquerda." Não é uma prova de nada, mas é um caminho. Vocês vão entrar no porão sem ser vistos e ganham vantagem no primeiro ataque contra quem estiver lá embaixo.'; }},
+    ]},
+  acusacao:{titulo:'A Acusação', caderno:true, npc:{quem:'npc:severina',exp:'neutro',txt:'Que tragédia. Alguém deveria ser enforcado por isso.'},
+    txt:G=>{ const c=G.flags.caderno||[], n=G.flags.provas||0; return 'No Grande Salão, as duas famílias se reúnem diante da lareira, e o céu começa a clarear na janela. Os Valdrigo de um lado, os Ferrau do outro, e Dona Severina no meio, abanando o leque. Vocês precisam apontar um culpado. No caderno do grupo, '+n+' prova'+(n===1?'':'s')+(c.length?':\n'+c.map(x=>'• '+x).join('\n'):'.')+(G.flags.pista_falsa?'\nE um bilhete com o nome de Ramiro.':''); },
+    cena:{ npc:{quem:'severina',pose:'em_pe',x:2.4,z:-3}, extras:[{quem:'brites',x:.4,z:-2.6},{quem:'isolda',x:4.4,z:-2.6},{quem:'guarda_valdrigo',x:-.6,z:-3.4},{quem:'guarda_ferrau',x:5.4,z:-3.4}],
+      objetos:[{tipo:'fogueira',x:2.4,z:-4.2,principal:true},{tipo:'estandarte',x:.8,z:-4.2,cor:'#6a1e2a'},{tipo:'estandarte',x:4,z:-4.2,cor:'#2f4a7a'}],
+      reacoes:{'acusacao=severina':['bravo','some','tremor'], 'acusacao=duvida':['aceno','some'], '*':['extras_juntam','some','tremor']} },
+    opcoes:[
+      {txt:'Acusar Dona Severina', efeito:({G,api})=>{ if((G.flags.provas||0)>=3){ G.flags.acusacao='severina'; api.aliado('guarda_aliado',false); api.aliado('guarda_aliado_v',false); return 'Vocês leem as provas uma por uma. Na terceira, Isolda começa a chorar; na quarta, Dona Brites encara a velha Ferrau. As duas famílias se viram para Severina ao mesmo tempo. Ela fecha o leque, sorri e desce para o porão. Um guarda de cada casa desce junto com vocês.'; } G.flags.acusacao='duvida'; return 'Vocês apontam para a avó Ferrau, mas as provas são poucas. Os Ferrau riem; os Valdrigo dão de ombros. Severina não ri: ela sabe que foi descoberta. Enquanto todos discutem, ela some pela porta do porão.'; }},
+      {txt:'Acusar Ramiro Ferrau', efeito:({G})=>{ G.flags.acusacao='ramiro'; return 'Os Valdrigo agarram Ramiro e o arrastam para fora, gritando. No meio da confusão, ninguém vê Dona Severina sair. Então um grito sobe do porão: Isolda sumiu.'; }},
+      {txt:'Acusar Dona Brites', efeito:({G})=>{ G.flags.acusacao='brites'; return 'Odete, a criada, "confirma" a história da chave. Os Ferrau prendem Dona Brites, que não diz uma palavra. Ninguém vê Dona Severina sair. Então um grito sobe do porão: Isolda sumiu.'; }},
+      {txt:'Acusar Isolda, a noiva', efeito:({G})=>{ G.flags.acusacao='isolda'; return 'As cartas viram prova de que ela não queria o casamento. Os guardas a levam para a torre. Enquanto descem, ninguém vê Dona Severina sair. Então um frio sobe pela escada do porão.'; }},
+    ]},
   gaiola:{titulo:'O Prisioneiro na Gaiola', npc:{quem:'npc:tobias',exp:'medo',txt:'Me tirem daqui! Eu conheço a cripta, juro!'},
     txt:'Uma gaiola de ferro pende do teto por uma corrente. Dentro dela, um homem magro com roupa de coveiro agarra as barras. "Me chamo Tobias! Eles me pegaram pro ritual! Me tirem daqui, eu conheço a cripta!" Os olhos dele não param quietos.',
     prep:G=>{G.flags.tobias_real = Math.random()<.5?'leal':'traidor';},
