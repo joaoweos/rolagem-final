@@ -221,15 +221,17 @@ const Engine = (()=>{
   // ---------- montar a run ----------
   function montarRun(){
     let chaves=Object.keys(AVENTURAS).filter(k=>k!==G.ultimaAv); if(!chaves.length) chaves=Object.keys(AVENTURAS);
-    const ak=RNG.pick(chaves), av=AVENTURAS[ak];
+    const ak=G.forcarAv&&AVENTURAS[G.forcarAv]?G.forcarAv:RNG.pick(chaves), av=AVENTURAS[ak]; // forcarAv: só para testes
     G.aventura=ak; G.ultimaAv=ak; G.flags={}; G.aliados=[]; G.pocoes=2; G.oleo=0;
     const outras=RNG.shuffle(av.decisoes.filter(d=>d!==av.obrigatoria));
     const ds=RNG.shuffle([av.obrigatoria,outras[0]]);
-    const pz=RNG.shuffle([RNG.pick(DESAFIOS),RNG.pick(['enigma','ordem','luzes','portas','codigo'])]);
-    const nos=[{t:'intro'},{t:'combate',enc:'lacaios'}];
+    const pz=av.puzzles?av.puzzles.slice():RNG.shuffle([RNG.pick(DESAFIOS),RNG.pick(['enigma','ordem','luzes','portas','codigo'])]);
+    const nos=[{t:'intro'}];
+    if(av.investigacao) nos.push({t:'investigacao',inv:av.investigacao});
+    nos.push({t:'combate',enc:'lacaios'});
     nos.push(...RNG.shuffle([{t:'puzzle',p:pz[0]},{t:'decisao',d:ds[0]}]));
     nos.push({t:'combate',enc:'elite'},{t:'descanso'},{t:'chefe',enc:'meio'},{t:'decisao',d:ds[1]});
-    nos.push(Math.random()<.55?{t:'puzzle',p:pz[1]}:{t:'combate',enc:'lacaios2'});
+    nos.push(av.puzzles||Math.random()<.55?{t:'puzzle',p:pz[1]}:{t:'combate',enc:'lacaios2'});
     nos.push({t:'descanso',longo:true});
     if(av.preChefe) nos.push({t:'decisao',d:av.preChefe});
     nos.push({t:'chefe',enc:'final'},{t:'fim'});
@@ -238,7 +240,7 @@ const Engine = (()=>{
   function setSala(tipo, extra){ G.sala=Object.assign({id:++G.seq.sala, tipo, seed:RNG.int(1,1e6), av:G.aventura},extra||{}); }
   function irPara(i){
     G.run.i=i; const no=G.run.nos[i]; const av=AVENTURAS[G.aventura];
-    G.cmb=null; G.puz=null; G.dec=null; G.pend=null;
+    G.cmb=null; G.puz=null; G.dec=null; G.pend=null; G.inv=null;
     partyEnts().forEach(c=>{ if(!c.morto&&c.pv<=0){ c.pv=1; c.ds={s:0,f:0}; c.cond={}; } });
     if(!no) return;
     if(no.t==='intro'){ setSala('entrada'); G.fase='cena'; narr(av.nome, av.intro); return; }
@@ -258,10 +260,11 @@ const Engine = (()=>{
       const d=DECISOES[no.d]; if(d.cond&&!d.cond(G)) return irPara(i+1);
       if(d.prep) d.prep(G);
       G.dec={id:no.d, sub:'votando', votos:{}, rolls:{}, vencedor:null, escolha:null, placar:''};
-      setSala('decisao',{d:no.d}); G.fase='decisao'; narr(d.titulo, d.txt);
+      setSala('decisao',{d:no.d}); G.fase='decisao'; narr(d.titulo, typeof d.txt==='function'?d.txt(G):d.txt);
       if(d.npc) falar(d.npc.quem,d.npc.exp,d.npc.txt); else if(Math.random()<.6){ const v=partyEnts().filter(dePe); if(v.length) falar(RNG.pick(v).id,'neutro',RNG.pick(FALAS.decisao)); }
       partyEnts().filter(c=>c.cpu&&dePe(c)).forEach(c=>votar(c,cpuEscolha(c))); checarVotos(); return;
     }
+    if(no.t==='investigacao'){ return iniciarInvestigacao(no.inv); }
     if(no.t==='descanso'){ setSala('descanso'); G.fase='cena'; narr(no.longo?'Acampamento antes do fim':'Descanso curto', descansar(no.longo)); return; }
     if(no.t==='fim'){ return finalizar('vitoria'); }
   }
@@ -325,6 +328,9 @@ const Engine = (()=>{
     if(G.flags.emboscada&&enc!=='final'){ lista.push(av.lacaios[0],av.lacaios[0]); G.flags.emboscada=false; log('O alarme foi dado: mais inimigos esperam por vocês.','mal'); }
     lista.forEach(k=>{ const e=criarInimigo(k,mult); G.ents[e.id]=e; });
     if(enc==='final'&&av.arena){ av.arena.pos.forEach(p=>{ const o=criarInimigo(av.arena.obj,1); o.pos=p.slice(); G.ents[o.id]=o; }); }
+    const meio=enc==='meio'&&Object.values(G.ents).find(e=>e.chefe&&!e.final);
+    if(meio&&meio.tipo==='ramiro'){ let pv=meio.pvMax; if(G.flags.pista_falsa) pv+=5; if(G.flags.cartas==='lidas') pv=Math.round(pv*1.1); meio.pvMax=meio.pv=pv; }
+    if(enc==='final'&&av.extraFinal){ av.extraFinal(G).forEach(k=>{ const e=criarInimigo(k,mult); G.ents[e.id]=e; }); }
     const chefe=Object.values(G.ents).find(e=>e.final);
     if(chefe){
       if(G.flags.chefe_pv){ chefe.pvMax=chefe.pv=Math.round(chefe.pvMax*Math.max(.5,G.flags.chefe_pv)); }
@@ -409,9 +415,13 @@ const Engine = (()=>{
       if(!inicio) log(u?'O Rei Sem Nome perde um pouco da proteção (CA '+chefe.ca+').':'A última urna se apaga. A coroa do Rei Sem Nome falha e escurece.','bom'); }
     if(chefe.tipo==='dragoa'){ const f=objetosDePe('fole'); chefe.hab.forEach(h=>{ if(h.tipo!=='area') return; const m=String(h.danoBase).match(/^(\d+)d(\d+)(.*)$/); h.dano=m?(+m[1]+f)+'d'+m[2]+m[3]:h.danoBase; h.recarga=f?h.recargaBase:6; });
       if(!inicio) log(f?'Um fole a menos: o sopro de Brasaviva perde força.':'Os foles param. A fornalha esfria, e o sopro de Brasaviva demora a voltar.','bom'); }
+    if(chefe.tipo==='severina'){ const s=objetosDePe('escultura'); chefe.ca=chefe.caBase+s; chefe.hab.forEach(h=>{ if(h.tipo==='area') h.recarga=s?h.recargaBase:6; });
+      if(!inicio){ const n=RNG.pick(['Teodoro','Clarinda','Anselmo','Leonor','Baltasar','Inês']); log('A escultura se parte com um suspiro: "'+n+'...". '+(s?'Severina perde um pouco da proteção (CA '+chefe.ca+').':'O último pacto se desfaz. O frio de Severina fica mais lento.'),'bom'); } }
     if(chefe.tipo==='coisa'&&!inicio){ log(objetosDePe('runa')?'Uma runa se apaga. A Coisa recebe menos força do poço.':'A última runa se apaga. O poço para de alimentar a Coisa.','bom'); }
   }
   function efeitosDeRodada(){
+    const sev=Object.values(G.ents).find(e=>e.tipo==='severina'&&!e.morto), s=objetosDePe('escultura');
+    if(sev&&s){ const cura=Math.min(s,sev.pvMax-sev.pv); if(cura>0){ sev.pv+=cura; fx({t:'num',b:sev.id,txt:'+'+cura,cor:'#9ad8ff'}); fx({t:'aura',b:sev.id,cor:'#9ad8ff'}); log('As esculturas de gelo alimentam Severina (+'+cura+' PV).','mal'); } }
     const coisa=Object.values(G.ents).find(e=>e.tipo==='coisa'&&!e.morto); if(!coisa) return;
     const r=objetosDePe('runa'); if(!r) return;
     const cura=Math.min(2*r,coisa.pvMax-coisa.pv); if(cura>0){ coisa.pv+=cura; fx({t:'num',b:coisa.id,txt:'+'+cura,cor:'#57d3e0'}); fx({t:'aura',b:coisa.id,cor:'#57d3e0'}); log('As runas alimentam a Coisa (+'+cura+' PV).','mal'); }
@@ -480,7 +490,7 @@ const Engine = (()=>{
   function turnoInimigo(e){
     const alvosVivos=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&x.pv>0&&!x.morto);
     // golpe carregado no turno anterior
-    if(e.cond.carga){ const h=e.hab.find(x=>x.id===e.cond.carga.id); e.cond.carga=null; if(h&&alvosVivos.length){ h.pronta=false; dispararArea(e,h,alvosVivos); return; } }
+    if(e.cond.carga){ const h=e.hab.find(x=>x.id===e.cond.carga.id), mira=e.cond.carga.alvo; e.cond.carga=null; if(h&&alvosVivos.length){ h.pronta=false; dispararArea(e,h,alvosVivos,mira); return; } }
     // invocação
     const inv=e.hab.find(h=>h.tipo==='invocar'&&!h.usada&&e.pv<=e.pvMax*h.quando);
     if(inv){ inv.usada=true; const novos=[]; for(let i=0;i<inv.n;i++){ const s=criarInimigo(inv.criatura,1); G.ents[s.id]=s; s.ini=0; G.cmb.ordem.push(s.id); novos.push(s.id); s.pos=e.pos.slice(); for(let k=0;k<16;k++){ const an=k/16*Math.PI*2+i, r=raioE(e)+1.1+(k>7?1:0); const x=e.pos[0]+Math.cos(an)*r, z=e.pos[1]+Math.sin(an)*r; if(Math.abs(x)<7.2&&Math.abs(z)<4.5&&livreEm(s,x,z)){ s.pos=[+x.toFixed(2),+z.toFixed(2)]; break; } } } novos.forEach(id=>fx({t:'surge',b:id,cor:'#9b7bff'}));
@@ -493,7 +503,8 @@ const Engine = (()=>{
     const area=e.hab.find(h=>h.tipo==='area'&&h.pronta);
     if(area&&alvosVivos.length>=2){
       e.cond.carga={id:area.id,dano:0};
-      const aviso=(area.aviso||(e.nome.split(',')[0]+' começa a reunir poder...'))+' No próximo turno vem '+area.nome+'. Esquivem, ou causem '+Math.ceil(e.pvMax*LIM_INT)+' de dano para interromper!';
+      if(area.alvo==='desafiado'){ const mira=escolherAlvo(e)||RNG.pick(alvosVivos); e.cond.carga.alvo=mira.id; fx({t:'aura',b:mira.id,cor:'#ff4a3a'}); }
+      const aviso=(area.aviso||(e.nome.split(',')[0]+' começa a reunir poder...')).replace('{alvo}',e.cond.carga.alvo?ent(e.cond.carga.alvo).nome:'alguém')+' No próximo turno vem '+area.nome+'. Esquivem, ou causem '+Math.ceil(e.pvMax*LIM_INT)+' de dano para interromper!';
       narr(area.nome, aviso); log(e.nome.split(',')[0]+' está carregando '+area.nome+'!','mal'); fx({t:'carga',b:e.id,cor:corTipo(area.dtipo)});
     }
     const toque=e.hab.find(h=>h.tipo==='toque'&&h.pronta);
@@ -515,8 +526,8 @@ const Engine = (()=>{
       if(checarFim()) return;
     }
   }
-  function dispararArea(e,area,alvosVivos){
-    const prim=RNG.pick(alvosVivos), R=area.raio||2.6;
+  function dispararArea(e,area,alvosVivos,mira){
+    const m=mira&&alvosVivos.find(a=>a.id===mira); const prim=m||RNG.pick(alvosVivos), R=area.raio||2.6;
     const alvos=alvosVivos.filter(a=>distE(a,prim)<=R).sort((a,b)=>distE(a,prim)-distE(b,prim)).slice(0,area.alvos);
     log(e.nome.split(',')[0]+' solta '+area.nome+'!','mal'); fx({t:'area',a:e.id,alvos:alvos.map(a=>a.id),cor:corTipo(area.dtipo)});
     alvos.forEach(a=>{ const total=dados(area.dano).total; const esq=!!a.cond.esquiva; const s=salvaguarda(a,area.save,area.cd,esq); const n=s.ok?Math.floor(total/2):total; const L=log('','mal'); const d=aplicarDano(a,n,area.dtipo,false,e); L.txt='  '+a.nome+': salvaguarda de '+ATTR_NOME[area.save]+(esq?' com vantagem (esquivando)':'')+' '+s.txt+(s.ok?' (metade)':'')+' → '+d+' de dano.'; });
@@ -866,8 +877,9 @@ const Engine = (()=>{
   function criarPuzzle(tipo){
     const av=AVENTURAS[G.aventura], S=RNG.shuffle(av.simbolos);
     const P={tipo, tentativas:0, max:3, dicas:[], dicasPossiveis:[], investigou:{}, status:'aberto', titulo:'', intro:''};
+    const T=av.puzzleTxt&&av.puzzleTxt[tipo]; if(T) P.tema=tipo;
     if(tipo==='enigma'){
-      const e=RNG.pick(ENIGMAS); P.titulo='O Rosto de Pedra'; P.intro=PUZZLE_TXT.enigma+'\n\n"'+e.txt+'"';
+      const e=RNG.pick(ENIGMAS); P.titulo=T?T.titulo:'O Rosto de Pedra'; P.intro=(T?T.intro:PUZZLE_TXT.enigma)+'\n\n"'+e.txt+'"';
       P.pergunta=e.txt; P.resp=e.resp.map(norm); P.dicasPossiveis=e.dicas.slice(); P.max=3;
     }
     if(tipo==='ordem'){
@@ -886,17 +898,17 @@ const Engine = (()=>{
     }
     if(tipo==='portas'){
       const g=gerarPortas(S.slice(0,3)); Object.assign(P,g); P.max=2;
-      P.titulo='As Três Portas'; P.intro=PUZZLE_TXT.portas+' '+g.regra+'\n\n'+g.portas.map(p=>'Porta '+p.nome+': "'+p.txt+'"').join('\n');
+      P.titulo=T?T.titulo:'As Três Portas'; P.intro=(T?T.intro:PUZZLE_TXT.portas)+' '+g.regra+'\n\n'+g.portas.map(p=>(T&&T.item||'Porta')+' '+p.nome+': "'+p.txt+'"').join('\n');
       const errada=g.portas.findIndex((p,i)=>i!==g.certa);
       P.dicasPossiveis=['Testem cada porta: suponham que ela é a certa e contem quantas inscrições ficariam verdadeiras.','A porta '+g.portas[errada].nome+' não é a certa.'];
     }
     if(tipo==='codigo'){
       const g=gerarCodigo(); Object.assign(P,g); P.max=4;
-      P.titulo='O Cadeado de Três Rodas'; P.intro=PUZZLE_TXT.codigo+'\n\n'+g.pistas.map(p=>p.g.split('').join(' ')+' — '+p.txt).join('\n');
+      P.titulo=T?T.titulo:'O Cadeado de Três Rodas'; P.intro=(T?T.intro:PUZZLE_TXT.codigo)+'\n\n'+g.pistas.map(p=>(T&&T.pista||'')+p.g.split('').join(' ')+' — '+p.txt).join('\n');
       P.dicasPossiveis=['O primeiro dígito é '+g.codigo[0]+'.','O último dígito é '+g.codigo[2]+'.'];
     }
     if(DESAFIOS.includes(tipo)){
-      P.desafio=true; P.max=3; const [t,i]=DESAFIO_TXT[tipo]; rolarDesafiante(P); novaRodada(P);
+      P.desafio=true; P.max=3; const [t,i]=T?[T.titulo,T.intro]:DESAFIO_TXT[tipo]; rolarDesafiante(P); novaRodada(P);
       P.titulo=t; P.intro=i+'\n\n'+textoRolls(P);
     }
     G.puz=P;
@@ -939,13 +951,15 @@ const Engine = (()=>{
     else t+=': '+n[bem]+' no lugar certo e '+n[mal]+' no lugar errado.';
     return t;
   }
+  const temaPuz=P=>P&&P.tema&&AVENTURAS[G.aventura].puzzleTxt&&AVENTURAS[G.aventura].puzzleTxt[P.tema];
   function puzzleResolvido(){
-    const P=G.puz; P.status='ok'; G.pocoes+=2; fx({t:'resolvido'});
+    const P=G.puz; P.status='ok'; G.pocoes+=2; fx({t:'resolvido'}); const T=temaPuz(P);
     log((P.desafio?'Desafio vencido!':'Enigma resolvido!')+' O grupo encontra 2 poções de cura atrás da passagem.','bom');
+    if(T&&T.ok){ narr('Resolvido!',T.ok(G,api)); return; }
     narr('Resolvido!','Um clique profundo ecoa pelas paredes, e a passagem se abre. Atrás dela, num nicho, duas poções de cura esperam por vocês.');
   }
   function puzzleFalhou(txt){
-    const P=G.puz; P.status='falhou';
+    const P=G.puz; P.status='falhou'; const T=temaPuz(P); if(T&&T.falhou){ const tx=T.falhou(G,api); narr('A sala se vinga',tx); log(tx,'mal'); return; }
     const r=api.danoTodos('2d6','forca',{save:'des',cd:13});
     narr('A sala se vinga', txt+' '+r+' A passagem acaba se abrindo, mas sem recompensa.');
     log('O enigma venceu desta vez. '+r,'mal');
@@ -953,6 +967,8 @@ const Engine = (()=>{
   function puzzleErro(){
     const P=G.puz; P.tentativas++;
     if(P.tentativas>=P.max){ puzzleFalhou('Tentativas demais. As paredes vibram e uma onda de força atravessa a sala.'); return; }
+    const T=temaPuz(P);
+    if(T&&T.erro){ const r=T.erro(G,api); log(r+' ('+(P.max-P.tentativas)+' tentativa(s) restante(s))','mal'); fx({t:'armadilha'}); return; }
     const r=api.danoTodos('1d6+1','perfurante',{save:'des',cd:13});
     log('Errado! Dardos disparam das paredes. '+r+' ('+(P.max-P.tentativas)+' tentativa(s) restante(s))','mal');
     fx({t:'armadilha'});
@@ -1051,6 +1067,68 @@ const Engine = (()=>{
     narr(d.titulo, (G.dec.placar?G.dec.placar+'\n\n':'')+tt+res);
     return true;
   }
+
+  // ---------- investigação em grupo (INVESTIGACOES em data.js) ----------
+  // Cada herói examina um ponto diferente com um teste; depois o grupo vota a resposta da pergunta.
+  function iniciarInvestigacao(id){
+    const I=INVESTIGACOES[id];
+    G.inv={id, sub:'escolhendo', escolhas:{}, res:{}, votos:{}, rolls:{}, resposta:null};
+    setSala('investigacao',{inv:id}); G.fase='investigacao'; narr(I.titulo, I.txt);
+    if(I.npc) falar(I.npc.quem,I.npc.exp,I.npc.txt);
+    invChecar();
+  }
+  function cpuPonto(c){
+    const I=INVESTIGACOES[G.inv.id], livres=I.pontos.map((p,i)=>i).filter(i=>!Object.values(G.inv.escolhas).includes(i));
+    if(!livres.length) return -1;
+    return livres.sort((a,b)=>(c.mod[I.pontos[b].attr]-c.mod[I.pontos[a].attr])||(Math.random()-.5))[0];
+  }
+  function invEscolher(c,i){
+    const V=G.inv, I=INVESTIGACOES[V.id];
+    if(!c||!dePe(c)||V.sub!=='escolhendo'||V.escolhas[c.id]!==undefined) return false;
+    if(i!==-1&&(!I.pontos[i]||Object.values(V.escolhas).includes(i))) return false;
+    V.escolhas[c.id]=i; if(i>=0) log(c.nome+' vai examinar: '+I.pontos[i].nome+'.','info');
+    return true;
+  }
+  function invChecar(){
+    const V=G.inv, I=INVESTIGACOES[V.id], vivos=partyEnts().filter(dePe);
+    if(V.sub==='escolhendo'){
+      // as CPUs escolhem depois das pessoas, ficando com os pontos que sobraram
+      if(vivos.filter(c=>!c.cpu).every(c=>V.escolhas[c.id]!==undefined)) vivos.filter(c=>c.cpu&&V.escolhas[c.id]===undefined).forEach(c=>invEscolher(c,cpuPonto(c)));
+      const livres=I.pontos.length-Object.values(V.escolhas).filter(i=>i>=0).length;
+      vivos.forEach(c=>{ if(V.escolhas[c.id]===undefined&&!livres) V.escolhas[c.id]=-1; });
+      if(!vivos.every(c=>V.escolhas[c.id]!==undefined)) return;
+      const linhas=[];
+      vivos.forEach(c=>{ const i=V.escolhas[c.id]; if(i<0) return; const pt=I.pontos[i]; const r=teste(c,pt.attr,pt.cd);
+        fx({t:'d20',quem:c.id,v:r.v,txt:ATTR_NOME[pt.attr]+' — '+pt.nome});
+        V.res[i]={char:c.id, ok:r.ok};
+        if(r.ok){ if(!pt.semProva) prova(G,pt.prova); if(pt.flagOk) G.flags[pt.flagOk]=true; linhas.push('✔ '+c.nome+' ('+pt.nome+', '+r.txt+'): '+pt.prova); log(c.nome+' encontra uma prova: '+pt.prova,'bom'); }
+        else { if(pt.flagFalha) G.flags[pt.flagFalha]=true; linhas.push('✘ '+c.nome+' ('+pt.nome+', '+r.txt+'): '+pt.falha); log(c.nome+' examina '+pt.nome+' — '+pt.falha,'info'); } });
+      V.sub='votando'; V.resumo=linhas.join('\n');
+      narr(I.titulo, V.resumo+'\n\n'+I.pergunta);
+      partyEnts().filter(c=>c.cpu&&dePe(c)).forEach(c=>invVotar(c,cpuResposta(c)));
+    }
+    if(V.sub==='votando'){
+      if(!vivos.every(c=>V.votos[c.id]!==undefined)) return;
+      const por=I.respostas.map(()=>[]); vivos.forEach(c=>por[V.votos[c.id]].push(c));
+      const maxV=Math.max(...por.map(l=>l.length)); const emp=por.map((l,i)=>i).filter(i=>por[i].length===maxV);
+      const venc=emp.sort((a,b)=>Math.max(...por[b].map(c=>V.rolls[c.id]))-Math.max(...por[a].map(c=>V.rolls[c.id])))[0];
+      V.resposta=venc; V.sub='resultado'; const certa=venc===I.certa;
+      if(certa&&I.flagCerta) G.flags[I.flagCerta]=true;
+      const tx=certa?I.okTxt:I.erroTxt; log('Conclusão do grupo: '+I.respostas[venc]+(certa?' (certo!)':''),certa?'bom':'mal');
+      narr(I.titulo, 'O grupo conclui: '+I.respostas[venc]+'.\n\n'+(typeof tx==='function'?tx(G,api):tx)+'\n\nProvas no caderno: '+(G.flags.provas||0)+'.');
+    }
+  }
+  function cpuResposta(c){
+    const I=INVESTIGACOES[G.inv.id];
+    // a CPU acerta mais quando o grupo achou as provas que apontam a resposta
+    const viu=Object.keys(G.inv.res).some(i=>G.inv.res[i].ok&&I.pontos[i].aponta);
+    return Math.random()<(viu?.85:.4)?I.certa:RNG.int(0,I.respostas.length-1);
+  }
+  function invVotar(c,i){
+    const V=G.inv, I=INVESTIGACOES[V.id];
+    if(!c||!dePe(c)||V.sub!=='votando'||V.votos[c.id]!==undefined||!I.respostas[i]) return false;
+    V.votos[c.id]=i; V.rolls[c.id]=RNG.int(1,20)+c.mod.int+Math.random()*.01; log(c.nome+' votou.','info'); return true;
+  }
   function investigar(ch){
     const P=G.puz; P.investigou[ch.id]=true;
     if(!P.dicasPossiveis.length){ log(ch.nome+' investiga, mas não há mais nada para descobrir.','info'); return; }
@@ -1078,6 +1156,7 @@ const Engine = (()=>{
         if(G.fase==='combate'&&G.cmb&&G.cmb.fim==='vitoria'){ avancar(); break; }
         if(G.fase==='puzzle'&&G.puz.status!=='aberto'){ avancar(); break; }
         if(G.fase==='decisao'&&G.dec.sub==='resultado'){ avancar(); break; }
+        if(G.fase==='investigacao'&&G.inv.sub==='resultado'){ avancar(); break; }
         return false;
       case 'acao': if(G.fase!=='combate'||!ch||!E.podeControlar(pid,ch)) return false; if(!usarAcao(ch,a.acao,a.alvo)) return false; break;
       case 'mover': { if(G.fase!=='combate'||!ch||!E.podeControlar(pid,ch)||!G.cmb.turno||G.cmb.turno.id!==ch.id||G.cmb.auto) return false; const T=G.cmb.turno; const m=andarAte(ch,+a.x,+a.z,T.mov); if(m<=0) return false; T.mov=Math.max(0,T.mov-m); fx({t:'mover',b:ch.id}); if(T.acao&&T.mov<.5&&(T.bonus||!E.acoesDe(ch).some(x=>ACOES[x].tipo!=='acao'&&E.podeUsar(ch,x)))) proximoTurno(); break; }
@@ -1088,6 +1167,8 @@ const Engine = (()=>{
         if(!votar(ch,+a.i)) return false;
         checarVotos(); break;
       }
+      case 'inv_escolher': { if(G.fase!=='investigacao'||!ch||ch.cpu||!E.podeControlar(pid,ch)) return false; if(!invEscolher(ch,+a.i)) return false; invChecar(); break; }
+      case 'inv_votar': { if(G.fase!=='investigacao'||!ch||ch.cpu||!E.podeControlar(pid,ch)) return false; if(!invVotar(ch,+a.i)) return false; invChecar(); break; }
       // puzzles
       case 'puz_invest': {
         const P=G.puz; if(G.fase!=='puzzle'||P.status!=='aberto'||!ch||!dePe(ch)||!E.podeControlar(pid,ch)||P.investigou[ch.id]) return false;

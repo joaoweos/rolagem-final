@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console,Math,JSON,Object,Array,String,Number,parseInt,Date,setTimeout};vm.createContext(ctx);
-for(const f of ['data.js','engine.js']) vm.runInContext(fs.readFileSync(__dirname+'/../game/'+f,'utf8')+'\n;this.Engine=typeof Engine!=="undefined"?Engine:undefined;this.DECISOES=DECISOES;',ctx,{filename:f});
+for(const f of ['data.js','engine.js']) vm.runInContext(fs.readFileSync(__dirname+'/../game/'+f,'utf8')+'\n;this.Engine=typeof Engine!=="undefined"?Engine:undefined;this.DECISOES=DECISOES;this.INVESTIGACOES=typeof INVESTIGACOES!=="undefined"?INVESTIGACOES:undefined;',ctx,{filename:f});
 const E=ctx.Engine;
 function g_cpu(G){const w=G.ents[G.dec.vencedor]; return w&&w.cpu;}
 function bot(G){
@@ -48,6 +48,10 @@ function bot(G){
     if(P.tipo==='portas') { const i=smart?P.certa:P.portas.findIndex(p=>!p.tentada); return {t:'puz_resp',i}; }
     if(P.tipo==='luzes') return {t:'puz_pisar',i:smart?P.grid.findIndex(x=>!x):Math.floor(Math.random()*9)};
   }
+  if(G.fase==='investigacao'){ const V=G.inv, I=ctx.INVESTIGACOES[V.id], hum=G.party.map(i=>G.ents[i]).filter(c=>!c.cpu&&!c.morto&&c.pv>0);
+    if(V.sub==='escolhendo'){ const c=hum.find(c=>V.escolhas[c.id]===undefined); if(!c) return null; const usados=Object.values(V.escolhas); const livre=I.pontos.map((p,i)=>i).filter(i=>!usados.includes(i)).sort((a,b)=>c.mod[I.pontos[b].attr]-c.mod[I.pontos[a].attr])[0]; return {t:'inv_escolher',char:c.id,i:livre===undefined?-1:livre}; }
+    if(V.sub==='votando'){ const c=hum.find(c=>V.votos[c.id]===undefined); if(!c) return null; const viu=Object.keys(V.res).some(i=>V.res[i].ok&&I.pontos[i].aponta); return {t:'inv_votar',char:c.id,i:Math.random()<(viu?.85:.4)?I.certa:Math.floor(Math.random()*I.respostas.length)}; }
+    return {t:'continuar'}; }
   if(G.fase==='decisao'){ const D=G.dec; if(D.sub==='votando'){ const c=G.party.map(i=>G.ents[i]).find(c=>!c.cpu&&!c.morto&&c.pv>0&&D.votos[c.id]===undefined); if(c) return {t:'dec_votar',char:c.id,i:Math.floor(Math.random()*ctx.DECISOES[D.id].opcoes.length)}; return null; } return {t:'continuar'}; }
   return null;
 }
@@ -58,7 +62,7 @@ const N=+(process.argv[3]||300);
 for(let r=0;r<N;r++){
   try{
   const G=E.novo('local','local'); const n=1; E.act({t:'entrar',pid:'L1',nome:'J1'},'local'); for(let i=0;i<3;i++) E.act({t:'add_cpu'},'local');
-  G.dif=['normal','dificil','mortal'][r%3];
+  G.dif=['normal','dificil','mortal'][r%3]; if(process.env.AV) G.forcarAv=process.env.AV;
   E.act({t:'iniciar'},'local'); for(let i=1;i<=n;i++) E.act({t:'girar',pid:'L'+i},'local'); while(E.precisaAuto()&&E.get().fase==='roleta') E.passoAuto(); E.act({t:'comecar'},'local');
   let steps=0, falhas=0;
   let ult=0;
