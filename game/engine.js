@@ -36,6 +36,7 @@ const Engine = (()=>{
   function log(txt,k){const o={id:++G.seq.log,txt,k:k||''}; G.log.push(o); if(G.log.length>40) G.log.splice(0,G.log.length-40); return o;}
   function fx(o){ if(o.t==='mover'){ const e=G.ents[o.b]; if(e&&e._cam){ o.cam=e._cam; delete e._cam; } } o.id=++G.seq.fx; G.fx.push(o); if(G.fx.length>24) G.fx.splice(0,G.fx.length-24);}
   function falar(quem,exp,txt){ if(txt) fx({t:'fala',quem,exp:exp||'neutro',txt}); }
+  function falaChefe(b,sit){ const fl=INIMIGOS[b.tipo].falas; if(!fl) return null; for(const e of (fl.ecos||[])){ try{ if(e[sit]&&e.se(G.flags)) return e[sit]; }catch(_){} } return fl[sit]; }
   function bark(c,sit,exp){ const L=c&&FALAS.classe[c.classe]&&FALAS.classe[c.classe][sit]; if(L) falar(c.id,exp,RNG.pick(L)); }
   function podeBark(){ if(!G.cmb) return true; if(G.cmb.falaRodada===G.cmb.rodada) return false; G.cmb.falaRodada=G.cmb.rodada; return true; }
   function narr(titulo,txt){G.narr={id:++G.seq.narr,titulo,txt};}
@@ -145,7 +146,7 @@ const Engine = (()=>{
     }
     // inimigos e aliados
     alvo.pv-=n;
-    if(alvo.chefe&&!alvo.furia&&alvo.pv>0&&alvo.pv<=alvo.pvMax*.5){ alvo.furia=true; alvo.ca=Math.max(10,alvo.ca-1); if(alvo.caBase) alvo.caBase--; fx({t:'furia',b:alvo.id}); const ft=INIMIGOS[alvo.tipo].furiaTxt||(alvo.nome.split(',')[0]+' entra em fúria!'); narr('Fúria!', ft+' (+2 de dano, −1 de CA)'); log(alvo.nome.split(',')[0]+' entra em FÚRIA: +2 de dano, −1 de CA.','mal'); if(INIMIGOS[alvo.tipo].falas) falar(alvo.id,'bravo',INIMIGOS[alvo.tipo].falas.furia); }
+    if(alvo.chefe&&!alvo.furia&&alvo.pv>0&&alvo.pv<=alvo.pvMax*.5){ alvo.furia=true; alvo.ca=Math.max(10,alvo.ca-1); if(alvo.caBase) alvo.caBase--; fx({t:'furia',b:alvo.id}); const ft=INIMIGOS[alvo.tipo].furiaTxt||(alvo.nome.split(',')[0]+' entra em fúria!'); narr('Fúria!', ft+' (+2 de dano, −1 de CA)'); log(alvo.nome.split(',')[0]+' entra em FÚRIA: +2 de dano, −1 de CA.','mal'); if(INIMIGOS[alvo.tipo].falas) falar(alvo.id,'bravo',falaChefe(alvo,'furia')); }
     if(alvo.cond.carga&&alvo.pv>0){ alvo.cond.carga.dano+=n; const lim=Math.ceil(alvo.pvMax*LIM_INT); if(alvo.cond.carga.dano>=lim){ const h=(alvo.hab||[]).find(x=>x.id===alvo.cond.carga.id); if(h) h.pronta=false; alvo.cond.carga=null; fx({t:'num',b:alvo.id,txt:'INTERROMPIDO',erro:true,cor:'#7ff0c8'}); fx({t:'interrompe',b:alvo.id}); log('Interrompido! '+alvo.nome.split(',')[0]+' perde o '+(h?h.nome:'golpe')+' com a pancada.','bom'); } }
     if(alvo.pv<=0){
       if(alvo.tenaz&&tipo!=='radiante'&&!crit){
@@ -158,7 +159,7 @@ const Engine = (()=>{
         narr('Segunda forma', INIMIGOS[alvo.tipo].fase2.texto); fx({t:'fase2',b:alvo.id}); log(alvo.nome+' se ergue de novo!','mal');
         return n;
       }
-      alvo.pv=0; alvo.morto=true; fx({t:'morre',b:alvo.id}); if(alvo.chefe&&INIMIGOS[alvo.tipo].falas) falar(alvo.id,'medo',INIMIGOS[alvo.tipo].falas.morte);
+      alvo.pv=0; alvo.morto=true; fx({t:'morre',b:alvo.id}); if(alvo.chefe&&INIMIGOS[alvo.tipo].falas) falar(alvo.id,'medo',falaChefe(alvo,'morte'));
       if(fonte&&fonte.stats&&!alvo.objeto) fonte.stats.abates++;
       if(alvo.objeto){ log(alvo.nome+' se parte!','bom'); atualizarArena(); }
       else log(alvo.nome+' é derrotado!','bom');
@@ -365,7 +366,7 @@ const Engine = (()=>{
     G.cmb={ordem:ini.map(e=>e.id), vez:-1, rodada:1, turno:null, fim:null, auto:false, enc};
     G.fase='combate';
     log('Iniciativa: '+ini.map(e=>e.nome.split(',')[0]+' '+Math.floor(e.ini)).join(' · '),'info');
-    if(enc==='meio'||enc==='final'){ const b=Object.values(G.ents).find(e=>e.chefe&&!e.morto&&e.lado==='ini'); const fl=b&&INIMIGOS[b.tipo].falas; if(fl){ falar(b.id,'bravo',(G.flags.relicario_intacto&&fl.intacto)||fl.inicio); const v=partyEnts().filter(dePe); if(v.length) bark(RNG.pick(v),'chefe','bravo'); } }
+    if(enc==='meio'||enc==='final'){ const b=Object.values(G.ents).find(e=>e.chefe&&!e.morto&&e.lado==='ini'); const fl=b&&INIMIGOS[b.tipo].falas; if(fl){ falar(b.id,'bravo',falaChefe(b,'inicio')); const v=partyEnts().filter(dePe); if(v.length) bark(RNG.pick(v),'chefe','bravo'); } }
     fx({t:'combate'});
     proximoTurno();
   }

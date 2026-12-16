@@ -56,6 +56,9 @@ function bot(G){
   return null;
 }
 const CNT={carga:0,int:0,esq:0};
+// TRACE=regex: conta e mostra exemplos de linhas do registro e falas (fx) que batem com a expressão
+const TR=process.env.TRACE?new RegExp(process.env.TRACE):null; const TRH={}; let TRN=0;
+function trace(t){ if(TR&&TR.test(t)){ TRN++; TRH[t]=(TRH[t]||0)+1; } }
 const SMART=process.argv[2]==='smart';
 const res={vitoria:0,derrota:0,acordo:0,trava:0,erro:0}; const porAv={}; const nodeDeath={};
 const N=+(process.argv[3]||300);
@@ -65,8 +68,8 @@ for(let r=0;r<N;r++){
   G.dif=['normal','dificil','mortal'][r%3]; if(process.env.AV) G.forcarAv=process.env.AV;
   E.act({t:'iniciar'},'local'); for(let i=1;i<=n;i++) E.act({t:'girar',pid:'L'+i},'local'); while(E.precisaAuto()&&E.get().fase==='roleta') E.passoAuto(); E.act({t:'comecar'},'local');
   let steps=0, falhas=0;
-  let ult=0;
-  while(E.get().fase!=='fim'&&steps<5000){ steps++; const g=E.get(); g.log.forEach(l=>{ if(l.id>ult){ ult=l.id; if(/está carregando/.test(l.txt)) CNT.carga++; if(/Interrompido!/.test(l.txt)) CNT.int++; if(/com vantagem \(esquivando\)/.test(l.txt)) CNT.esq++; } }); const a=bot(g);
+  let ult=0, ultFx=0;
+  while(E.get().fase!=='fim'&&steps<5000){ steps++; const g=E.get(); g.log.forEach(l=>{ if(l.id>ult){ ult=l.id; if(/está carregando/.test(l.txt)) CNT.carga++; if(/Interrompido!/.test(l.txt)) CNT.int++; if(/com vantagem \(esquivando\)/.test(l.txt)) CNT.esq++; trace(l.txt); } }); if(TR) g.fx.forEach(f=>{ if(f.id>ultFx){ ultFx=f.id; if(f.t==='fala') trace('[fala] '+f.txt); } }); if(TR&&g.narr&&g.narr.txt&&g.narr!==CNT._n){ CNT._n=g.narr; trace('[narr] '+g.narr.txt); } const a=bot(g);
     if(E.precisaAuto()){ E.passoAuto(); continue; }
     if(a==='auto'){ E.passoAuto(); continue; }
     if(!a){ break; }
@@ -82,3 +85,4 @@ const agg={}; Object.entries(porAv).forEach(([k,v])=>{const [a,p,d]=k.split('/')
 const av={}; Object.entries(porAv).forEach(([k,v])=>{const [a,p,d]=k.split('/'); const kk=a+'/'+d; av[kk]=av[kk]||{v:0,d:0}; av[kk].v+=v.v; av[kk].d+=v.d;}); Object.keys(av).sort().forEach(k=>console.log(k.padEnd(18), (100*av[k].v/(av[k].v+av[k].d)).toFixed(0)+'%', '('+(av[k].v+av[k].d)+')'));
 
 console.log('cargas',CNT.carga,'interrompidas',CNT.int,(100*CNT.int/Math.max(1,CNT.carga)).toFixed(0)+'%','salvaguardas esquivando',CNT.esq);
+if(TR){ console.log('TRACE',TRN); Object.entries(TRH).sort((a,b)=>b[1]-a[1]).slice(0,+(process.env.TRN||12)).forEach(([t,n])=>console.log(String(n).padStart(5),t.slice(0,220))); }
