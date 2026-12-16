@@ -35,10 +35,43 @@ const Som=(()=>{
   S.roleta=()=>{ if(!ctx) return; for(let i=0;i<12;i++) ruido(.02,3000,8,.12,ctx.currentTime+i*(.04+i*.006)); setTimeout(()=>tom(660,880,.3,.1,'square'),900); };
   S.vez=()=>{ if(!ctx) return; tom(392,392,.18,.09,'square'); tom(523,523,.25,.09,'square',ctx.currentTime+.12); };
   S.vezIni=()=>tom(90,50,.2,.2,'triangle');
-  S.ambiente=()=>{ if(!ctx||mudo||drone) return; const g=ctx.createGain(); g.gain.value=.035; const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380; f.connect(g); g.connect(ctx.destination);
-    const os=[55,55.6,82.4].map(fr=>{ const o=ctx.createOscillator(); o.type='sawtooth'; o.frequency.value=fr; o.connect(f); o.start(); return o; });
-    const lfo=ctx.createOscillator(), lg=ctx.createGain(); lfo.frequency.value=.07; lg.gain.value=160; lfo.connect(lg); lg.connect(f.frequency); lfo.start(); drone={g,os:os.concat([lfo])}; };
-  function pararDrone(){ if(!drone) return; drone.os.forEach(o=>{try{o.stop();}catch(e){}}); drone.g.disconnect(); drone=null; }
+  // ---------- trilha gerada (DES-2): base da aventura + tensão (combate, chefe, fúria) + coração com herói caído ----------
+  const MENU={base:[55,55.6,82.4],tipo:'sawtooth',filtro:380};
+  let T=null;
+  function trilhaInit(){ if(T||!ctx) return; const g=ctx.createGain(); g.gain.value=0; const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380; f.connect(g); g.connect(ctx.destination);
+    const lfo=ctx.createOscillator(), lg=ctx.createGain(); lfo.frequency.value=.07; lg.gain.value=120; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+    T={g,f,os:[],chave:null,nivel:-9,prox:0,beat:0,motivo:0,coracao:0,caido:false,cfg:null,nota:0}; T.iv=setInterval(agendar,100); }
+  function trocarBase(cfg,chave){ const t=ctx.currentTime;
+    T.os.forEach(x=>{ try{ x.g.gain.cancelScheduledValues(t); x.g.gain.setTargetAtTime(0,t,.4); x.o.stop(t+2.5); }catch(e){} });
+    T.os=cfg.base.map(fr=>{ const o=ctx.createOscillator(); o.type=cfg.tipo||'sawtooth'; o.frequency.value=fr; const g=ctx.createGain(); g.gain.value=0; g.gain.setTargetAtTime(1/cfg.base.length,t,.5); o.connect(g); g.connect(T.f); o.start(); return {o,g}; });
+    if(cfg.ondas){ const n=ctx.sampleRate*2, b=ctx.createBuffer(1,n,ctx.sampleRate), d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+      const src=ctx.createBufferSource(); src.buffer=b; src.loop=true; const g=ctx.createGain(); g.gain.value=0; g.gain.setTargetAtTime(.35,t,.5);
+      const lfo=ctx.createOscillator(), lg=ctx.createGain(); lfo.frequency.value=.12; lg.gain.value=.3; lfo.connect(lg); lg.connect(g.gain); src.connect(g); g.connect(T.f); src.start(); lfo.start(); T.os.push({o:src,g},{o:lfo,g:lg}); }
+    T.chave=chave; T.cfg=cfg; }
+  function motivo(cfg,t0){ const m=cfg.motivo;
+    if(m==='sino') tom(1046,1040,2.5,.025,'sine',t0);
+    else if(m==='bigorna'){ ruido(.05,2600,8,.06,t0); tom(880,860,.4,.02,'square',t0); }
+    else if(m==='gota') tom(1400,700,.08,.035,'sine',t0);
+    else if(m==='caixa'){ const ns=[1175,1319,1397,1568]; T.nota=(T.nota+1+Math.floor(Math.random()*2))%4; const fr=ns[T.nota]*(1+(Math.random()-.5)*.012); tom(fr,fr,.5,.03,'sine',t0); } }
+  function agendar(){ if(!T||!ctx||mudo) return; const t=ctx.currentTime, ate=t+.3, n=T.nivel;
+    const bpm=n===2?96:n===3?120:n>=4?150:0;
+    if(bpm){ if(T.prox<t) T.prox=t+.05; while(T.prox<ate){ const k=T.beat++; tom(90,45,.15,k%4===0?.075:.045,'triangle',T.prox); if(n>=3&&k%8===0){ tom(110,104,2.2,.035,'sine',T.prox); tom(165,160,1.6,.015,'sine',T.prox); } T.prox+=60/bpm; } }
+    if(n>=1&&T.cfg&&T.cfg.motivo){ if(!T.motivo||T.motivo<t) T.motivo=t+1.5; while(T.motivo<ate){ motivo(T.cfg,T.motivo); T.motivo+=(T.cfg.int||6)*(T.cfg.motivo==='gota'?.7+Math.random()*.6:1); } } else T.motivo=0;
+    if(T.caido){ if(!T.coracao||T.coracao<t) T.coracao=t+.05; while(T.coracao<ate){ tom(62,40,.12,.14,'sine',T.coracao); tom(62,40,.12,.1,'sine',T.coracao+.18); T.coracao+=1.1; } } else T.coracao=0; }
+  S.clima=G=>{ if(!ctx||mudo) return; trilhaInit();
+    let nivel=0, av=null;
+    if(G&&G.aventura&&G.fase!=='lobby'&&G.fase!=='roleta'){ av=G.aventura; nivel=1;
+      if(G.fase==='fim') nivel=-1;
+      else if(G.fase==='combate'&&G.cmb&&!G.cmb.fim){ const b=Object.values(G.ents).find(e=>e.chefe&&e.lado==='ini'&&!e.morto); nivel=b?((b.furia||b.fase2)?4:3):2; } }
+    T.caido=nivel>=1&&!!(G&&G.party&&G.party.some(i=>{ const c=G.ents[i]; return c&&c.pv<=0&&!c.morto; }));
+    const cfg=nivel===0?MENU:((typeof AVENTURAS!=='undefined'&&AVENTURAS[av]&&AVENTURAS[av].som)||AVENTURAS.cripta.som||MENU), chave=nivel===0?'menu':av;
+    if(nivel>=0&&chave!==T.chave) trocarBase(cfg,chave);
+    if(nivel!==T.nivel){ const t=ctx.currentTime; T.nivel=nivel;
+      T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(T.g.gain.value,t); T.g.gain.linearRampToValueAtTime(nivel<0?0:nivel>=2?.045:.035,t+(nivel<0?2:1.5));
+      T.f.frequency.cancelScheduledValues(t); T.f.frequency.setValueAtTime(T.f.frequency.value,t); T.f.frequency.linearRampToValueAtTime(nivel>=4?900:(T.cfg&&T.cfg.filtro)||380,t+1.5); } };
+  S.ambiente=()=>S.clima(typeof UI!=='undefined'?UI.G:null);
+  S._trilha=()=>T&&{nivel:T.nivel,chave:T.chave,caido:T.caido,beat:T.beat,ganho:T.g.gain.value,filtro:T.f.frequency.value};
+  function pararDrone(){ if(!T) return; const t=ctx.currentTime; T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(0,t); T.nivel=-9; T.caido=false; }
   return S;
 })();
 
@@ -262,7 +295,7 @@ function pintar(){
   if(G.narr) setNarr(G.narr.titulo,G.narr.txt,G.narr.id);
   $('#sub').textContent=(G.aventura&&G.fase!=='lobby'&&G.fase!=='roleta'?AVENTURAS[G.aventura].nome:G.modo==='online'?'sala '+(NET.code||''):'mesmo aparelho')+(G.fase==='combate'&&G.cmb?' · rodada '+G.cmb.rodada:'');
   $('#bLog').hidden=!(G.log&&G.log.length);
-  pintarParty(); pintarIni(); anunciarVez(G);
+  pintarParty(); pintarIni(); anunciarVez(G); Som.clima(G);
   const f={lobby:pLobby,roleta:pRoleta,cena:pCena,combate:pCombate,puzzle:pPuzzle,decisao:pDecisao,investigacao:pInvestigacao,fim:pFim}[G.fase];
   ctrl.innerHTML=''; if(f) f(G);
   if(UI.verLog) abrirLog();
@@ -732,5 +765,5 @@ Render.init($('#palco'),$('#ov'));
 { const demo=novoEstado('local','local'); demo.sala={id:-9,tipo:'roleta',seed:7,av:'cripta'}; Render.sync(demo,{}); }
 telaInicial();
 document.addEventListener('pointerdown',()=>{ Som.init(); },{once:true});
-window.RF={Engine,UI,agir,pintar,pid:()=>pid};
+window.RF={Engine,UI,agir,pintar,pid:()=>pid,Som};
 }

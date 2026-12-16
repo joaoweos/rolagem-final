@@ -210,6 +210,7 @@ function epilogo(abertura, frases){ return [abertura].concat(frases.filter(Boole
 const AVENTURAS = {
   cripta: {
     nome:'A Cripta do Rei Sem Nome',
+     som:{base:[55,82.4],tipo:'triangle',filtro:420,motivo:'sino',int:9},
      descanso:{curto:['Vocês se abrigam numa capela lateral, com velas de séculos atrás ainda presas no altar. A fumaça da fogueira sobe e some por uma fresta no teto.','Num nicho entre caixões vazios, o grupo trata as feridas em silêncio. De vez em quando, um osso estala sozinho no escuro.'],
        longo:['O acampamento fica numa capela sem teto. Lá em cima, abafados, os sinos de Pedra-Funda tocam mais uma vez.','Antes da câmara do rei, vocês dormem em turnos sobre lajes frias. O ar cheira a cera velha e a terra revirada.']},
      ecos:[{se:f=>f.tobias==='traidor', txt:'Tobias se oferece para vigiar sozinho. Quem acorda no meio da noite o vê conversando baixinho com a escuridão.'},
@@ -242,6 +243,7 @@ const AVENTURAS = {
   },
   forja: {
     nome:'As Forjas de Brasaviva',
+     som:{base:[41.2,61.7],tipo:'sawtooth',filtro:360,motivo:'bigorna',int:2.4},
      descanso:{curto:['Um túnel de ventilação traz ar da superfície. Vocês tiram as botas pela primeira vez em horas e logo se arrependem.','Numa galeria abandonada, o grupo esquenta as mãos num carrinho de mina virado e cheio de brasas.'],
        longo:['O grupo acampa numa câmara de ferramentas, ao lado de uma bigorna fria. O chão vibra devagar, no ritmo da respiração de algo enorme lá embaixo.','Vocês dormem encostados em sacos de carvão. O calor que sobe das profundezas é tanto que ninguém precisa de cobertor.']},
      ecos:[{se:f=>f.pip==='aliado', txt:'Pip remexe uma panela amassada sobre as brasas, cantarolando em dracônico.', fala:{quem:'npc:pip',exp:'feliz',txt:'Pip faz sopa! Sopa de... melhor não perguntar.'}},
@@ -275,6 +277,7 @@ const AVENTURAS = {
   },
   mare: {
     nome:'O Culto da Maré Afogada',
+     som:{base:[49,73.4],tipo:'sine',filtro:500,motivo:'gota',int:4.5,ondas:true},
      descanso:{curto:['Numa gruta seca acima da linha da maré, o grupo torce as roupas e acende uma fogueira de madeira de naufrágio.','Atrás de uma rocha coberta de cracas, vocês tratam as feridas ouvindo as ondas baterem lá embaixo.'],
        longo:['Vocês dormem em turnos ouvindo a maré bater na escada. Quem vigia jura que uma das ondas bate fora do ritmo.','O acampamento fica num barco velho encalhado na caverna. As tábuas rangem como se o casco ainda lembrasse do mar.']},
      ecos:[{se:f=>f.marina==='levada', txt:'Na vigília, alguém escuta uma voz cantando debaixo da água. Parece a de Marina.'},
@@ -306,6 +309,7 @@ const AVENTURAS = {
   },
   casamento: {
     nome:'O Casamento do Sangue Frio',
+     som:{base:[58.3,87.3],tipo:'triangle',filtro:450,motivo:'caixa',int:1.8},
      descanso:{curto:['Na despensa, entre presuntos e garrafas, o grupo recupera o fôlego. O relógio do corredor lembra que o amanhecer está perto.','Na lavanderia, entre lençóis pendurados, vocês tratam as feridas ouvindo a festa continuar abafada lá em cima.'],
        longo:['Na capela da casa, vocês descansam nos bancos dos convidados. As flores do casamento já começaram a murchar.','Vocês fecham a porta da adega e dormem um pouco entre os barris. O frio que sobe do porão fica mais forte a cada hora.']},
      ecos:[{se:f=>f.musico==='escondido', txt:'Lá do sótão desce, bem baixinho, o som de um alaúde.'},
