@@ -326,8 +326,19 @@ const Engine = (()=>{
       ['surto','folego','sopro'].forEach(k=>{ if(c.recMax[k]) c.rec[k]=c.recMax[k]; });
       linhas.push(c.nome+' recupera '+cur+' PV ('+c.pv+'/'+c.pvMax+').');
     });
-    if(longo) return 'Antes da última porta, o grupo monta acampamento. Vocês dormem em turnos, comem o que sobrou e afiam as armas. Todos acordam com PV cheios, magias e habilidades recuperadas. Do outro lado da porta, algo espera, e sabe que vocês estão aqui.'+(linhas.some(l=>l.indexOf('perdido')>=0)?'\n'+linhas.filter(l=>l.indexOf('perdido')>=0).join('\n'):'');
-    return 'Vocês encontram um canto seguro, acendem uma pequena fogueira e tratam os ferimentos. Habilidades de descanso curto voltam, e quem usa magia recupera um espaço de 1º nível.\n'+linhas.join('\n');
+    const av=AVENTURAS[G.aventura]||{}, ds=av.descanso&&av.descanso[longo?'longo':'curto'], cena=ds&&ds.length?RNG.pick(ds):null, eco=ecoDescanso(av);
+    const ex=eco?' '+eco.txt:'';
+    if(longo) return (cena?cena+' Todos acordam com PV cheios, magias e habilidades recuperadas.':'Antes da última porta, o grupo monta acampamento. Vocês dormem em turnos, comem o que sobrou e afiam as armas. Todos acordam com PV cheios, magias e habilidades recuperadas. Do outro lado da porta, algo espera, e sabe que vocês estão aqui.')+ex+(linhas.some(l=>l.indexOf('perdido')>=0)?'\n'+linhas.filter(l=>l.indexOf('perdido')>=0).join('\n'):'');
+    return (cena||'Vocês encontram um canto seguro, acendem uma pequena fogueira e tratam os ferimentos.')+ex+' Habilidades de descanso curto voltam, e quem usa magia recupera um espaço de 1º nível.\n'+linhas.join('\n');
+  }
+
+  // eco das escolhas na fogueira (NAR-2): até 2 por run, sem repetir
+  function ecoDescanso(av){
+    const R=G.run; if(!R) return null; R.ecos=R.ecos||[]; if(R.ecos.length>=2||!av.ecos) return null;
+    const ok=av.ecos.map((e,i)=>i).filter(i=>{ if(R.ecos.includes(i)) return false; try{ return av.ecos[i].se(G.flags); }catch(_){ return false; } });
+    if(!ok.length) return null; const i=RNG.pick(ok); R.ecos.push(i); const e=av.ecos[i];
+    if(e.fala) falar(e.fala.quem, e.fala.exp, e.fala.txt);
+    return e;
   }
 
   // =================== COMBATE ===================
