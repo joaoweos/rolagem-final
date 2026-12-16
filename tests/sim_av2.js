@@ -16,7 +16,7 @@ function bot(G){
       Object.values(G.ents).forEach(e=>{ if(e.morto) return; if(a.semObjeto&&e.objeto) return;
         const ok=a.alvo==='obj'?!!e.objeto:a.alvo==='ini'?e.lado==='ini':a.alvo==='ali'?e.lado==='jog'&&(e.pv<e.pvMax):a.alvo==='ali_outro'?e.lado==='jog'&&e.id!==c.id&&e.pv>0:a.alvo==='caido'?e.lado==='jog'&&e.pv<=0&&!e.cond.estavel:false;
         if(ok&&E.alcancavel(c,k,e)) ops.push({t:'acao',char:c.id,acao:k,alvo:e.id}); });});
-    const T=G.cmb.turno; const uteis=ops.filter(o=>o.acao!=='disparada'&&o.acao!=='esquivar');
+    const T=G.cmb.turno; const uteis=ops.filter(o=>o.acao!=='disparada'&&o.acao!=='esquivar'&&o.acao!=='corrida_ardilosa');
     if(!uteis.length){ const inis=Object.values(G.ents).filter(x=>x.lado==='ini'&&!x.morto&&!x.objeto);
       if(T.mov>.5&&!T.bf&&inis.length){ T.bf=1; const al=inis.sort((a,b)=>Math.hypot(a.pos[0]-c.pos[0],a.pos[1]-c.pos[1])-Math.hypot(b.pos[0]-c.pos[0],b.pos[1]-c.pos[1]))[0]; const dx=al.pos[0]-c.pos[0], dz=al.pos[1]-c.pos[1], d=Math.hypot(dx,dz)||1; const m=Math.min(T.mov,Math.max(0,d-1.6)); CNT.mv=(CNT.mv||0)+1; return {t:'mover',char:c.id,x:c.pos[0]+dx/d*m,z:c.pos[1]+dz/d*m}; }
       if(!T.acao&&!T.bd&&ops.some(o=>o.acao==='disparada')){ T.bd=1; T.bf=0; return {t:'acao',char:c.id,acao:'disparada'}; }

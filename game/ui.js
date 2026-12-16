@@ -538,7 +538,7 @@ function pCombate(G){
     const k=UI.sel, a=Engine.ACOES[k]; const al=alvosValidos();
     ctrl.appendChild(bloco(`<p class="rot">${esc(a.nome)}: escolha o alvo (toque no nome em cima da cabeça ou aqui)</p>`));
     const g=document.createElement('div'); g.className='grade';
-    al.forEach(id=>{ const e=ent(id); const d=e===c?'':' · '+mFmt(Engine.metros(c,e)/1.5)+(Engine.emAlcance(c,k,e)?'':' (anda até lá)'); g.appendChild(botao(esc(e.nome.split(',')[0])+`<small>PV ${Math.max(0,e.pv)}/${e.pvMax}${e.lado==='ini'?' · CA '+e.ca:''}${d}</small>`,'',()=>{ UI.sel=null; agir({t:'acao',char:c.id,acao:k,alvo:id}); })); });
+    al.forEach(id=>{ const e=ent(id); const d=e===c?'':' · '+mFmt(Engine.metros(c,e)/1.5)+(Engine.emAlcance(c,k,e)?'':' (anda até lá)'); g.appendChild(botao(esc(e.nome.split(',')[0])+`<small>PV ${Math.max(0,e.pv)}/${e.pvMax}${e.lado==='ini'?' · CA '+e.ca:''}${d}${(k==='atacar'||k==='imprudente')&&e.lado==='ini'&&Engine.furtivoEm(c,e)?' · furtivo ✓':''}</small>`,'',()=>{ UI.sel=null; agir({t:'acao',char:c.id,acao:k,alvo:id}); })); });
     ctrl.appendChild(g);
     if(!al.length) ctrl.appendChild(bloco('<p class="nota">Nenhum alvo ao alcance. Ande mais perto ou use Disparada.</p>'));
     ctrl.appendChild(botao('Voltar','sec',()=>{ UI.sel=null; pintar(); }));

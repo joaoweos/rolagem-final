@@ -424,6 +424,7 @@ const Engine = (()=>{
     if(checarFim()) return;
     const C=G.cmb, ant=C.turno&&ent(C.turno.id);
     // ações lendárias depois do turno de outra criatura
+    if(ant&&ant.cond.escondido&&ant.cond.escondidoEm!==C.rodada){ ant.cond.escondido=false; }
     if(ant) acoesLendarias(ant);
     if(checarFim()) return;
     for(let guard=0;guard<40;guard++){
@@ -514,7 +515,8 @@ const Engine = (()=>{
 
   function escolherAlvo(e, incluirCaidos){
     if(e.cond.desafiado){ const d=ent(e.cond.desafiado); if(d&&!d.morto&&d.pv>0) return d; e.cond.desafiado=null; }
-    const alvos=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&!x.morto&&x.pv>0);
+    let alvos=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&!x.morto&&x.pv>0);
+    { const vis=alvos.filter(x=>!x.cond.escondido); if(vis.length) alvos=vis; }
     if(!alvos.length){ return Object.values(G.ents).find(x=>x.lado==='jog'&&!x.morto)||null; }
     if(e.chefe&&incluirCaidos!==false&&Math.random()<.08){ const caido=partyEnts().find(c=>!c.morto&&c.pv<=0); if(caido) return caido; }
     const r=Math.random();
@@ -722,7 +724,8 @@ const Engine = (()=>{
     raio_fogo:{nome:'Raio de Fogo', tipo:'acao', alvo:'ini', desc:c=>'Ataque mágico, 1d10 de fogo', fn:(c,a)=>ataqueMagico(c,a,{nome:'Raio de Fogo',dano:'1d10',tipo:'fogo'})},
     misseis:{nome:'Mísseis Mágicos', tipo:'acao', alvo:'ini', slot:1, desc:()=>'3 dardos que nunca erram (1d4+1 cada)', fn:(c,a)=>{let tot=0; for(let i=0;i<3;i++){ if(a.morto){ const o=Object.values(G.ents).find(x=>x.lado==='ini'&&!x.morto); if(!o) break; a=o; } fx({t:'mag',a:c.id,b:a.id,cor:'#c6a4ff'}); tot+=aplicarDano(a,dados('1d4+1').total,'forca',false,c);} log(c.nome+' dispara Mísseis Mágicos ('+tot+' de dano).','bom');}},
     despedacar:{nome:'Despedaçar', tipo:'acao', alvo:'ini', slot:2, desc:()=>'3d8 trovejante no alvo e em até 2 vizinhos (Con reduz à metade)', fn:(c,a)=>magiaArea(c,a,{nome:'Despedaçar',save:'con',dano:'3d8',tipo:'trovejante',extras:2})},
-    esconder:{nome:'Esconder-se', tipo:'bonus', ok:c=>!c.cond.escondido, desc:()=>'Ação Ardilosa: o próximo ataque tem vantagem', fn:c=>{const r=d20(c,false,false), tot=r.v+c.mod.des+4; if(tot>=13){c.cond.escondido=true; log(c.nome+' some nas sombras (Furtividade '+tot+').','bom'); fx({t:'aura',b:c.id,cor:'#444'});} else log(c.nome+' tenta se esconder, mas é visto (Furtividade '+tot+').','info');}},
+    corrida_ardilosa:{nome:'Corrida Ardilosa', tipo:'bonus', desc:c=>'Ação Ardilosa: ganha mais '+(velocidade(c)*1.5).toFixed(1).replace('.',',')+' m de movimento', fn:(c,a,T)=>{ T.mov+=velocidade(c); log(c.nome+' dispara pelas sombras (Ação Ardilosa).','info'); }},
+    esconder:{nome:'Esconder-se', tipo:'bonus', ok:(c,T)=>!c.cond.escondido&&!!T.acao&&!inimigoColado(c), desc:()=>'Ação Ardilosa: depois de agir e sem inimigo colado. Os inimigos procuram outro alvo, e o próximo ataque tem vantagem', fn:c=>{const r=d20(c,false,false), tot=r.v+c.mod.des+4; if(tot>=13){c.cond.escondido=true; c.cond.escondidoEm=G.cmb.rodada; log(c.nome+' some nas sombras (Furtividade '+tot+').','bom'); fx({t:'aura',b:c.id,cor:'#444'});} else log(c.nome+' tenta se esconder, mas é visto (Furtividade '+tot+').','info');}},
     zombaria:{nome:'Zombaria Viciosa', tipo:'acao', alvo:'ini', desc:()=>'1d4 psíquico e desvantagem no próximo ataque do alvo', fn:(c,a)=>{fx({t:'mag',a:c.id,b:a.id,cor:'#ff6bd6'}); const s=salvaguarda(a,'sab',dcDe(c)); if(s.ok){log(c.nome+' zomba de '+a.nome+', que ignora ('+s.txt+').','info');return;} a.cond.zomb=true; const n=aplicarDano(a,dados('1d4').total,'psiquico',false,c); log(c.nome+' humilha '+a.nome+' com uma rima cruel: '+n+' de dano e desvantagem no próximo ataque.','bom');}},
     onda:{nome:'Onda Trovejante', tipo:'acao', alvo:'ini', slot:1, desc:()=>'2d8 trovejante no alvo e em 1 vizinho (Con reduz à metade)', fn:(c,a)=>magiaArea(c,a,{nome:'Onda Trovejante',save:'con',dano:'2d8',tipo:'trovejante',extras:1})},
     inspirar:{nome:'Inspiração Bárdica', tipo:'bonus', alvo:'ali_outro', rec:'inspiracao', desc:()=>'Aliado soma +1d6 no próximo ataque ou teste', fn:(c,a)=>{a.cond.insp='1d6'; fx({t:'aura',b:a.id,cor:'#e8c35a'}); log(c.nome+' inspira '+a.nome+' com uma canção (+1d6).','bom');}},
@@ -769,6 +772,12 @@ const Engine = (()=>{
     return true;
   };
   function feridoAlvo(a){ return a.pv<a.pvMax; }
+  // PER-1: flanco = um aliado de pé colado no alvo (regra do SRD para o Ataque Furtivo)
+  function flanco(c,alvo){ return Object.values(G.ents).some(x=>x!==c&&(x.lado==='jog'||x.lado==='ali')&&!x.morto&&x.pv>0&&x.pos&&folgaAlcance(x,alvo,'corpo')<=.05); }
+  function inimigoColado(c){ return Object.values(G.ents).some(x=>x.lado==='ini'&&!x.morto&&!x.objeto&&x.pv>0&&folgaAlcance(x,c,'corpo')<=0); }
+  E.furtivoEm=(c,alvo)=>{ const T=G.cmb&&G.cmb.turno; if(!c||!alvo||c.classe!=='ladino'||(T&&T.furtivo)) return false; const arma=CLASSES[c.classe].arma;
+    const vant=c.cond.escondido||alvo.cond.paralisado||alvo.cond.fadas||(arma.corpo&&alvo.cond.caido)||(alvo.final&&G.flags.vant_chefe); const desv=alvo.cond.esquiva||c.cond.agarrado;
+    return !desv&&(!!vant||flanco(c,alvo)); };
   function ataqueArma(c, alvo, o){
     const T=G.cmb.turno, arma=CLASSES[c.classe].arma;
     let vant=!!o.vant, desv=false;
@@ -796,7 +805,7 @@ const Engine = (()=>{
     if(crit&&c.raca==='meio_orc') dmg+=dados(arma.dado).total;
     if(arma.corpo&&c.cond.furia) dmg+=2;
     if(arma.corpo&&c.raca==='meio_ogro') dmg+=dados('1d4').total;
-    if(c.classe==='ladino'&&!T.furtivo&&(vant||feridoAlvo(alvo))){T.furtivo=true; dmg+=dados('2d6',crit).total; extraTxt=' (Ataque Furtivo!)';}
+    if(c.classe==='ladino'&&!T.furtivo&&!desv&&(vant||flanco(c,alvo))){T.furtivo=true; dmg+=dados('2d6',crit).total; extraTxt=' (Ataque Furtivo!)';}
     else extraTxt='';
     if(c.classe==='patrulheiro'&&!T.colosso&&feridoAlvo(alvo)){T.colosso=true; dmg+=dados('1d8',crit).total;}
     if(c.cond.marca===alvo.id) dmg+=dados('1d6',crit).total;
@@ -1025,7 +1034,10 @@ const Engine = (()=>{
     if(al&&al.lado==='jog'){ const f=1-Math.max(0,al.pv)/al.pvMax; v+=al.pv<=0?20:f>.6?12:f>.4?3:-6; if(o.k==='pocao'&&f<.5) v-=6; }
     if(al&&al.objeto){ return 3.5+Math.random()*2+(o.k==='desfazer'?1.5:0)-(['despedacar','onda','sopro','misseis','golpe','repreensao'].includes(o.k)?4:0); }
     if(al&&al.lado==='ini'){ v+=6-Math.min(5,al.pv/10); if(['despedacar','onda','sopro','misseis','golpe','repreensao'].includes(o.k)) v+=al.chefe||al.pvMax>=20?5:1; if(al.chefe) v+=1; if(c.cond.marca===al.id) v+=2; }
-    if(['bencao','furia','marca','esconder','inspirar'].includes(o.k)) v+=8;
+    if(['bencao','furia','marca','inspirar'].includes(o.k)) v+=8;
+    if(o.k==='esconder'){ const temFlanco=Object.values(G.ents).some(x=>x.lado==='ini'&&!x.morto&&!x.objeto&&flanco(c,x)); v+=(!temFlanco||c.pv<c.pvMax*.5)?8:1; }
+    if(o.k==='corrida_ardilosa') v-=4;
+    if(o.k==='atacar'&&al&&al.lado==='ini'&&E.furtivoEm(c,al)) v+=4;
     if(o.k==='desafiar'){ const vida=c.pv/c.pvMax; const ferido=partyEnts().some(x=>x.id!==c.id&&dePe(x)&&x.pv<x.pvMax*.5); v+=vida>.6?(ferido?9:5):-3; if(al&&al.chefe) v+=3; if(al&&al.cond.desafiado) v-=20; }
     if(o.k==='fadas'&&al){ v+=(al.chefe||al.pvMax>=20)?7:-2; }
     if(o.k==='heroica'){ const chefeVivo=Object.values(G.ents).some(x=>x.lado==='ini'&&x.chefe&&!x.morto); v+=chefeVivo?5:-6; }
