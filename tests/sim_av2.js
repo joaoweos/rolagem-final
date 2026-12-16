@@ -29,6 +29,8 @@ function bot(G){
       if(o.acao==='bencao'||o.acao==='furia'||o.acao==='marca'||o.acao==='esconder'||o.acao==='inspirar') v+=8;
       if(o.acao==='esquivar'||o.acao==='surto') v-=3; if(o.acao==='folego'&&c.pv<c.pvMax*.5) v+=10;
       if(o.acao==='estabilizar') v+=3;
+      if(o.acao==='arma_esp') v+=6; if(o.acao==='golpe_esp') v+=2;
+      if(o.acao==='preservar'){ const ps=G.party.map(i=>G.ents[i]).filter(x=>x&&!x.morto); v+=(ps.some(x=>x.pv<=0)||ps.filter(x=>x.pv<x.pvMax*.5).length>=2)?14:-10; }
       return v; };
     if(SMART){ ops.sort((x,y)=>val(y)-val(x)); return ops[0]; }
     const atk=ops.filter(o=>o.acao!=='esquivar');

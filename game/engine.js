@@ -409,7 +409,7 @@ const Engine = (()=>{
     const inis=Object.values(G.ents).filter(e=>e.lado==='ini'&&!e.morto&&!e.objeto);
     if(!inis.length){
       G.cmb.fim='vitoria'; G.cmb.auto=false;
-      partyEnts().forEach(c=>{ c.cond.furia=false; c.cond.marca=null; c.cond.agarrado=null; c.cond.esquiva=false; c.cond.imprudente=false; c.cond.escondido=false; c.cond.abenc=false; if(c.pv<=0&&!c.morto){c.pv=1; c.ds={s:0,f:0}; fx({t:'levanta',b:c.id});} });
+      partyEnts().forEach(c=>{ c.cond.furia=false; c.cond.marca=null; c.cond.agarrado=null; c.cond.esquiva=false; c.cond.imprudente=false; c.cond.escondido=false; c.cond.abenc=false; c.cond.armaEsp=false; if(c.pv<=0&&!c.morto){c.pv=1; c.ds={s:0,f:0}; fx({t:'levanta',b:c.id});} });
       const fin=G.cmb.enc==='final';
       narr(fin?'O chefe caiu!':'Vitória', fin?'O último golpe ecoa pelas paredes. Por um instante, ninguém respira.':'O último inimigo cai. Quem estava inconsciente acorda com 1 PV. Respirem, contem as feridas e sigam em frente.');
       fx({t:'vitoria'}); { const v=partyEnts().filter(dePe); if(v.length) bark(RNG.pick(v),'vitoria','feliz'); }
@@ -725,6 +725,12 @@ const Engine = (()=>{
     misseis:{nome:'Mísseis Mágicos', tipo:'acao', alvo:'ini', slot:1, desc:()=>'3 dardos que nunca erram (1d4+1 cada)', fn:(c,a)=>{let tot=0; for(let i=0;i<3;i++){ if(a.morto){ const o=Object.values(G.ents).find(x=>x.lado==='ini'&&!x.morto); if(!o) break; a=o; } fx({t:'mag',a:c.id,b:a.id,cor:'#c6a4ff'}); tot+=aplicarDano(a,dados('1d4+1').total,'forca',false,c);} log(c.nome+' dispara Mísseis Mágicos ('+tot+' de dano).','bom');}},
     despedacar:{nome:'Despedaçar', tipo:'acao', alvo:'ini', slot:2, desc:()=>'3d8 trovejante no alvo e em até 2 vizinhos (Con reduz à metade)', fn:(c,a)=>magiaArea(c,a,{nome:'Despedaçar',save:'con',dano:'3d8',tipo:'trovejante',extras:2})},
     corrida_ardilosa:{nome:'Corrida Ardilosa', tipo:'bonus', desc:c=>'Ação Ardilosa: ganha mais '+(velocidade(c)*1.5).toFixed(1).replace('.',',')+' m de movimento', fn:(c,a,T)=>{ T.mov+=velocidade(c); log(c.nome+' dispara pelas sombras (Ação Ardilosa).','info'); }},
+    arma_esp:{nome:'Arma Espiritual', tipo:'bonus', alvo:'ini', slot:2, ok:c=>!c.cond.armaEsp, desc:()=>'2º círculo: uma maça de luz ataca (1d8 de força) e fica até o fim do combate', fn:(c,a)=>{ c.cond.armaEsp=true; fx({t:'aura',b:c.id,cor:'#ffe27a'}); ataqueMagico(c,a,{nome:'Arma Espiritual',dano:'1d8',tipo:'forca'}); }},
+    golpe_esp:{nome:'Arma Espiritual: atacar', tipo:'bonus', alvo:'ini', ok:c=>!!c.cond.armaEsp, desc:()=>'A maça de luz ataca de novo (1d8 de força), sem gastar magia', fn:(c,a)=>ataqueMagico(c,a,{nome:'Arma Espiritual',dano:'1d8',tipo:'forca'})},
+    preservar:{nome:'Preservar a Vida', tipo:'acao', rec:'canalizar', ok:()=>partyEnts().some(x=>!x.morto&&x.pv<Math.floor(x.pvMax/2)), desc:()=>'Canalizar Divindade: 15 PV divididos entre os aliados, primeiro os caídos, sem passar da metade do PV de cada', fn:c=>{
+      let pool=15; const alvos=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&!x.morto&&x.pv<Math.floor(x.pvMax/2)).sort((a,b)=>(a.pv<=0?-1:0)-(b.pv<=0?-1:0)||a.pv/a.pvMax-b.pv/b.pvMax);
+      const ls=[]; alvos.forEach(x=>{ if(pool<=0) return; const n=Math.min(pool,Math.floor(x.pvMax/2)-Math.max(0,x.pv)); if(n<=0) return; pool-=n; const g=curar(x,n,c); ls.push(x.nome+' +'+g); });
+      fx({t:'aura',b:c.id,cor:'#ffe27a'}); log(c.nome+' canaliza a divindade: Preservar a Vida! '+(ls.join(', ')||'ninguém precisava')+'.','bom'); }},
     esconder:{nome:'Esconder-se', tipo:'bonus', ok:(c,T)=>!c.cond.escondido&&!!T.acao&&!inimigoColado(c), desc:()=>'Ação Ardilosa: depois de agir e sem inimigo colado. Os inimigos procuram outro alvo, e o próximo ataque tem vantagem', fn:c=>{const r=d20(c,false,false), tot=r.v+c.mod.des+4; if(tot>=13){c.cond.escondido=true; c.cond.escondidoEm=G.cmb.rodada; log(c.nome+' some nas sombras (Furtividade '+tot+').','bom'); fx({t:'aura',b:c.id,cor:'#444'});} else log(c.nome+' tenta se esconder, mas é visto (Furtividade '+tot+').','info');}},
     zombaria:{nome:'Zombaria Viciosa', tipo:'acao', alvo:'ini', desc:()=>'1d4 psíquico e desvantagem no próximo ataque do alvo', fn:(c,a)=>{fx({t:'mag',a:c.id,b:a.id,cor:'#ff6bd6'}); const s=salvaguarda(a,'sab',dcDe(c)); if(s.ok){log(c.nome+' zomba de '+a.nome+', que ignora ('+s.txt+').','info');return;} a.cond.zomb=true; const n=aplicarDano(a,dados('1d4').total,'psiquico',false,c); log(c.nome+' humilha '+a.nome+' com uma rima cruel: '+n+' de dano e desvantagem no próximo ataque.','bom');}},
     onda:{nome:'Onda Trovejante', tipo:'acao', alvo:'ini', slot:1, desc:()=>'2d8 trovejante no alvo e em 1 vizinho (Con reduz à metade)', fn:(c,a)=>magiaArea(c,a,{nome:'Onda Trovejante',save:'con',dano:'2d8',tipo:'trovejante',extras:1})},
@@ -754,6 +760,7 @@ const Engine = (()=>{
     if(c.rec.repreensao!==undefined) lista.push('repreensao');
     if(c.rec.heroica!==undefined) lista.push('heroica');
     if(c.rec.fadas!==undefined) lista.push('fadas');
+    { const i=lista.indexOf(c.cond.armaEsp?'arma_esp':'golpe_esp'); if(i>=0) lista.splice(i,1); }
     lista.push('pocao'); if(G.oleo>0) lista.push('oleo');
     if(partyEnts().some(x=>x.id!==c.id&&x.pv<=0&&!x.morto&&!x.cond.estavel)) lista.push('estabilizar');
     if(c.cond.agarrado) lista.push('escapar');
@@ -1037,6 +1044,9 @@ const Engine = (()=>{
     if(['bencao','furia','marca','inspirar'].includes(o.k)) v+=8;
     if(o.k==='esconder'){ const temFlanco=Object.values(G.ents).some(x=>x.lado==='ini'&&!x.morto&&!x.objeto&&flanco(c,x)); v+=(!temFlanco||c.pv<c.pvMax*.5)?8:1; }
     if(o.k==='corrida_ardilosa') v-=4;
+    if(o.k==='arma_esp'){ const nIni=Object.values(G.ents).filter(x=>x.lado==='ini'&&!x.morto&&!x.objeto).length, chefe=Object.values(G.ents).some(x=>x.lado==='ini'&&x.chefe&&!x.morto); v+=(chefe||nIni>=3)?8:-2; }
+    if(o.k==='golpe_esp') v+=2;
+    if(o.k==='preservar'){ const ps=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&!x.morto); v+=(ps.some(x=>x.pv<=0)||ps.filter(x=>x.pv<x.pvMax*.5).length>=2)?14:-10; }
     if(o.k==='atacar'&&al&&al.lado==='ini'&&E.furtivoEm(c,al)) v+=4;
     if(o.k==='desafiar'){ const vida=c.pv/c.pvMax; const ferido=partyEnts().some(x=>x.id!==c.id&&dePe(x)&&x.pv<x.pvMax*.5); v+=vida>.6?(ferido?9:5):-3; if(al&&al.chefe) v+=3; if(al&&al.cond.desafiado) v-=20; }
     if(o.k==='fadas'&&al){ v+=(al.chefe||al.pvMax>=20)?7:-2; }
