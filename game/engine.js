@@ -402,6 +402,7 @@ const Engine = (()=>{
     log('Iniciativa: '+ini.map(e=>e.nome.split(',')[0]+' '+Math.floor(e.ini)).join(' · '),'info');
     if(enc==='meio'||enc==='final'){ const b=Object.values(G.ents).find(e=>e.chefe&&!e.morto&&e.lado==='ini'); const fl=b&&INIMIGOS[b.tipo].falas; if(fl){ falar(b.id,'bravo',falaChefe(b,'inicio')); const v=partyEnts().filter(dePe); if(v.length) bark(RNG.pick(v),'chefe','bravo'); } }
     fx({t:'combate'});
+    marcarMiras();
     proximoTurno();
   }
   function checarFim(){
@@ -429,7 +430,7 @@ const Engine = (()=>{
     if(checarFim()) return;
     for(let guard=0;guard<40;guard++){
       C.vez++;
-      if(C.vez>=C.ordem.length){ C.vez=0; C.rodada++; Object.values(G.ents).forEach(e=>{ if(e.cond.furiosa) e.cond.furiosa--; if(e.cond.ofuscado) e.cond.ofuscado--; }); log('— Rodada '+C.rodada+' —','info'); efeitosDeRodada(); }
+      if(C.vez>=C.ordem.length){ C.vez=0; C.rodada++; Object.values(G.ents).forEach(e=>{ if(e.cond.furiosa) e.cond.furiosa--; if(e.cond.ofuscado) e.cond.ofuscado--; }); log('— Rodada '+C.rodada+' —','info'); efeitosDeRodada(); marcarMiras(); }
       const e=ent(C.ordem[C.vez]);
       if(e&&!e.morto) break;
     }
@@ -520,10 +521,12 @@ const Engine = (()=>{
     if(!alvos.length){ return Object.values(G.ents).find(x=>x.lado==='jog'&&!x.morto)||null; }
     if(e.chefe&&incluirCaidos!==false&&Math.random()<.08){ const caido=partyEnts().find(c=>!c.morto&&c.pv<=0); if(caido) return caido; }
     const r=Math.random();
-    if(r<.3) return alvos.slice().sort((a,b)=>a.pv-b.pv)[0];
+    if(r<.45) return alvos.slice().sort((a,b)=>a.pv-b.pv)[0];
     if(r<.45) return alvos.slice().sort((a,b)=>a.ca-b.ca)[0];
     return RNG.pick(alvos);
   }
+  // GAM-2: no começo de cada rodada, cada inimigo anuncia quem vai atacar (e.cond.mira)
+  function marcarMiras(){ Object.values(G.ents).forEach(e=>{ if(e.lado!=='ini'||e.morto||e.objeto||!e.ataques||!e.ataques[0]) return; const t=alvoDoInimigo(e,e.ataques[0].dist?12:'corpo'); e.cond.mira=t?t.id:null; }); }
   function turnoInimigo(e){
     const alvosVivos=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&x.pv>0&&!x.morto);
     // golpe carregado no turno anterior
@@ -547,7 +550,8 @@ const Engine = (()=>{
     const toque=e.hab.find(h=>h.tipo==='toque'&&h.pronta);
     const atk0=e.ataques[0]; if(!atk0) return;
     const alc0=atk0.dist?12:'corpo';
-    const alvo=alvoDoInimigo(e,alc0); if(!alvo) return;
+    const mm=e.cond.mira&&ent(e.cond.mira); e.cond.mira=null;
+    const alvo=(!e.cond.desafiado&&mm&&!mm.morto&&mm.pv>0&&!mm.cond.escondido&&folgaAlcance(e,mm,alc0)<=velocidade(e))?mm:alvoDoInimigo(e,alc0); if(!alvo) return;
     if(velocidade(e)===0&&folgaAlcance(e,alvo,alc0)>.02){
       const perto=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&!x.morto&&x.pv>0&&folgaAlcance(e,x,alc0)<=.02);
       if(!perto.length){ if(e.tipo==='coisa'){ const v=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&!x.morto&&x.pv>0).sort((a,b)=>distE(e,a)-distE(e,b))[0]; if(v) puxar(e,v); } return; }
@@ -1044,6 +1048,8 @@ const Engine = (()=>{
     if(['bencao','furia','marca','inspirar'].includes(o.k)) v+=8;
     if(o.k==='esconder'){ const temFlanco=Object.values(G.ents).some(x=>x.lado==='ini'&&!x.morto&&!x.objeto&&flanco(c,x)); v+=(!temFlanco||c.pv<c.pvMax*.5)?8:1; }
     if(o.k==='corrida_ardilosa') v-=4;
+    { const nm=x=>Object.values(G.ents).filter(y=>y.lado==='ini'&&!y.morto&&y.cond.mira===x.id).length;
+      if(o.k==='proteger'&&al) v+=nm(al)>=2?6:nm(al)?2:-3; if(o.k==='esquivar'&&nm(c)>=2&&c.pv<c.pvMax*.5) v+=10; }
     if(o.k==='arma_esp'){ const nIni=Object.values(G.ents).filter(x=>x.lado==='ini'&&!x.morto&&!x.objeto).length, chefe=Object.values(G.ents).some(x=>x.lado==='ini'&&x.chefe&&!x.morto); v+=(chefe||nIni>=3)?8:-2; }
     if(o.k==='golpe_esp') v+=2;
     if(o.k==='preservar'){ const ps=Object.values(G.ents).filter(x=>(x.lado==='jog'||x.lado==='ali')&&!x.morto); v+=(ps.some(x=>x.pv<=0)||ps.filter(x=>x.pv<x.pvMax*.5).length>=2)?14:-10; }

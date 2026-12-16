@@ -910,7 +910,7 @@ const Render = (()=>{
     R.combate=!!emCombate;
     const party=G.party.map(id=>G.ents[id]).filter(Boolean);
     const compacto=!!emCombate&&wrap.clientWidth<420;
-    const linhasNovas={};
+    const linhasNovas={}; const miras={}; if(G.fase==='combate') Object.values(G.ents).forEach(x=>{ if(x.lado==='ini'&&!x.morto&&x.cond&&x.cond.mira) miras[x.cond.mira]=(miras[x.cond.mira]||0)+1; });
     const abrev={}, cont={}, grupos={};
     Object.values(G.ents).forEach(e=>{ if(e.lado==='ini'){ const n=e.nome.split(',')[0]; (grupos[n]=grupos[n]||[]).push(e.id); } });
     Object.values(G.ents).forEach(e=>{ const n=e.nome.split(',')[0]; if(e.lado==='ini'){ const gr=grupos[n]; const ws=n.split(/\s+/).filter(w=>!['a','o','as','os','de','da','do','das','dos','sob','sem','e'].includes(w.toLowerCase())); abrev[e.id]=gr.length>1?ws[0].slice(0,1).toUpperCase()+(gr.indexOf(e.id)+1):(ws.length>1?ws[0][0]+ws[1][0]:ws[0].slice(0,2)).toUpperCase().slice(0,2); } else abrev[e.id]=e.nome.slice(0,2); });
@@ -944,6 +944,8 @@ const Render = (()=>{
       a.label.classList.toggle('desafiado',!!(emCombate&&e.cond&&e.cond.desafiado&&!morto));
       a.label.classList.toggle('protegido',!!(emCombate&&e.cond&&e.cond.protegidoPor&&!morto));
       if(emCombate&&e.cond&&e.cond.desafiado&&!morto) linhasNovas[e.cond.desafiado+'>'+e.id]=[e.cond.desafiado,e.id];
+      { const nm=(emCombate&&!morto&&e.lado!=='ini')?miras[e.id]||0:0; const t=nm?'⚔'+nm:''; if(a.mira!==t){ a.mira=t; a.label.querySelector('.nm').dataset.mira=t; a.label.querySelector('.ab').dataset.mira=t; a.label.classList.toggle('mirado',!!nm); } }
+      if(emCombate&&!morto&&e.lado==='ini'&&e.cond&&e.cond.mira&&R.verMira&&R.verMira.id===e.id&&performance.now()<R.verMira.ate) linhasNovas['m:'+e.id]=[e.id,e.cond.mira];
       a.carga=!!(e.cond&&e.cond.carga&&!morto);
       a.furia=!!((e.furia||(e.cond&&e.cond.furiosa))&&!morto);
       const ab=abrev[e.id]||''; if(a.ab!==ab){ a.label.querySelector('.ab').textContent=ab; a.ab=ab; }
@@ -953,7 +955,7 @@ const Render = (()=>{
     });
     Object.keys(atores).forEach(id=>{ if(!vistos[id]) removerAtor(id); });
     Object.keys(linhas).forEach(k=>{ if(!linhasNovas[k]){ scene.remove(linhas[k].l); linhas[k].l.geometry.dispose(); delete linhas[k]; } });
-    Object.keys(linhasNovas).forEach(k=>{ if(!linhas[k]){ const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]); const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:'#ff4a3a',transparent:true,opacity:.8})); scene.add(l); linhas[k]={l,a:linhasNovas[k][0],b:linhasNovas[k][1]}; } });
+    Object.keys(linhasNovas).forEach(k=>{ if(!linhas[k]){ const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]); const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:k.indexOf('m:')===0?'#ffd24a':'#ff4a3a',transparent:true,opacity:.8})); scene.add(l); linhas[k]={l,a:linhasNovas[k][0],b:linhasNovas[k][1]}; } });
     // câmera
     if(G.fase==='roleta'||G.fase==='lobby'){ modoCam='roleta'; focoAlvo.set(0,.9,0); distAlvo=Math.max(5.5,party.length*1.9+3); }
     else { modoCam='sala'; focoAlvo.set(emCombate?.4:-.5,0,emCombate?0:.6); distAlvo=emCombate?18.5:15.5; }

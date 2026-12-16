@@ -382,7 +382,7 @@ function pintarIni(){
 function ficha(id){
   const c=ent(id); if(!c) return; const cl=CLASSES[c.classe], ra=RACAS[c.raca];
   const acoes=Engine.acoesDe?CLASSES[c.classe].acoes:[];
-  const rec=Object.keys(c.rec).filter(k=>k!=='implacavel').map(k=>({surto:'Surto de Ação',folego:'Retomar Fôlego',maos:'Cura pelas Mãos',furia:'Fúria',inspiracao:'Inspiração',sopro:'Sopro',repreensao:'Repreensão'}[k]||k)+': '+c.rec[k]).join(' · ');
+  const rec=Object.keys(c.rec).filter(k=>k!=='implacavel').map(k=>({surto:'Surto de Ação',folego:'Retomar Fôlego',maos:'Cura pelas Mãos',furia:'Fúria',inspiracao:'Inspiração',sopro:'Sopro',repreensao:'Repreensão',canalizar:'Canalizar Divindade'}[k]||k)+': '+c.rec[k]).join(' · ');
   const slots=Object.keys(c.slots).map(l=>'nível '+l+': '+c.slots[l]+'/'+c.slotsMax[l]).join(' · ');
   $('#modalIn').innerHTML=`<p class="rot">${esc(ra.nome)} ${esc(cl.nome)} · nível 3</p><h2 style="font:700 24px var(--px);margin:0 0 6px">${esc(c.nome)}</h2>
   <p style="margin:0">PV <b>${Math.max(0,c.pv)}/${c.pvMax}</b> · CA <b>${c.ca}</b> · Dados de vida ${c.dv}/3 · ${esc(cl.arma.nome)} ${esc(cl.arma.dado)}</p>
@@ -505,7 +505,7 @@ function alvosValidos(){
     if(a.alvo==='caido') return e.lado==='jog'&&e.pv<=0;
     return false; }).filter(e=>Engine.alcancavel(c,UI.sel,e)).map(e=>e.id);
 }
-Render.aoTocarAtor=id=>{ const G=UI.G; if(!G||!UI.sel) { ficha(id); return; } const al=alvosValidos(); if(al.includes(id)){ const k=UI.sel; UI.sel=null; agir({t:'acao',char:G.cmb.turno.id,acao:k,alvo:id}); } };
+Render.aoTocarAtor=id=>{ const G=UI.G; const e=G&&G.ents[id]; if(e&&e.lado==='ini'&&e.cond&&e.cond.mira){ Render.verMira={id,ate:performance.now()+3000}; Render.sync(G,{posLivre:UI.posLivre,alvos:alvosValidos(),mov:movInfo(G)}); setTimeout(()=>{ if(UI.G) Render.sync(UI.G,{posLivre:UI.posLivre,alvos:alvosValidos(),mov:movInfo(UI.G)}); },3100); } if(!G||!UI.sel) { if(e&&!e.classe) return; ficha(id); return; } const al=alvosValidos(); if(al.includes(id)){ const k=UI.sel; UI.sel=null; agir({t:'acao',char:G.cmb.turno.id,acao:k,alvo:id}); } };
 function movInfo(G){
   if(!G||G.fase!=='combate'||!G.cmb||G.cmb.fim||G.cmb.auto) return null;
   const T=G.cmb.turno, c=T&&G.ents[T.id]; if(!c||c.lado!=='jog'||c.cpu||!controla(c)) return null;
@@ -533,7 +533,8 @@ function pCombate(G){
   }
   UI.selLocal=c.id;
   const T=C.turno;
-  ctrl.appendChild(bloco(`<p class="rot">Sua vez: <b style="color:var(--ink)">${esc(c.nome)}</b> · ${esc(RACAS[c.raca].nome)} ${esc(CLASSES[c.classe].nome)} · PV ${c.pv}/${c.pvMax} · CA ${c.ca}${Object.keys(c.slots).length?' · magias '+Object.keys(c.slots).map(l=>c.slots[l]).join('/'):''} · ${T.acao?'ação usada':'ação livre'}${T.bonus?', bônus usado':''}</p><p class="rot" style="color:#7fd6ff">Movimento: <b>${mFmt(T.mov)}</b> de ${mFmt(Engine.velocidade(c))} · toque no chão dentro do círculo para andar</p>`));
+  const nMira=Object.values(G.ents).filter(x=>x.lado==='ini'&&!x.morto&&x.cond&&x.cond.mira===c.id).length;
+  ctrl.appendChild(bloco(`<p class="rot">Sua vez: <b style="color:var(--ink)">${esc(c.nome)}</b> · ${esc(RACAS[c.raca].nome)} ${esc(CLASSES[c.classe].nome)} · PV ${c.pv}/${c.pvMax} · CA ${c.ca}${Object.keys(c.slots).length?' · magias '+Object.keys(c.slots).map(l=>c.slots[l]).join('/'):''} · ${T.acao?'ação usada':'ação livre'}${T.bonus?', bônus usado':''}${nMira?` · <b style="color:#ff7a6a">⚔ miram em você: ${nMira}</b>`:''}</p><p class="rot" style="color:#7fd6ff">Movimento: <b>${mFmt(T.mov)}</b> de ${mFmt(Engine.velocidade(c))} · toque no chão dentro do círculo para andar</p>`));
   if(UI.sel){
     const k=UI.sel, a=Engine.ACOES[k]; const al=alvosValidos();
     ctrl.appendChild(bloco(`<p class="rot">${esc(a.nome)}: escolha o alvo (toque no nome em cima da cabeça ou aqui)</p>`));

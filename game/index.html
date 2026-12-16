@@ -86,7 +86,7 @@ header .ic{white-space:nowrap}
 .tag.alvoOk .nm{outline:2px solid var(--ac);animation:pulso 1s infinite}
 .tag.morto{opacity:.35}
 .tag.desafiado .nm,.tag.protegido .nm,.tag.carga .nm{max-width:none}
-.tag.desafiado .nm{outline:2px solid #ff4a3a}.tag.desafiado .nm::after{content:' · desafiado';color:#ffb4a8}
+.tag.mirado .nm::before,.tag.mirado .ab::before{content:attr(data-mira) ' ';color:#ff7a6a}.tag.mirado .nm{max-width:none}.tag.desafiado .nm{outline:2px solid #ff4a3a}.tag.desafiado .nm::after{content:' · desafiado';color:#ffb4a8}
 .tag.protegido .nm{outline:2px solid #6aa8ff}.tag.protegido .nm::after{content:' · protegido';color:#bcd6ff}
 .tag.obj .nm,.tag.obj .ab{color:#9fe8d8}.tag.obj .hp i{background:#57d3e0}
 .tag.carga .nm,.tag.carga .ab{color:#ffe9a8;outline:2px solid #ffd24a;animation:pulso .5s infinite}
