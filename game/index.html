@@ -109,6 +109,9 @@ header .ic{white-space:nowrap}
 #dado.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #dado svg{width:92px;height:92px;display:block;margin:auto;filter:drop-shadow(0 4px 0 #000)}
 #dado .lb{font:600 14px var(--px);background:rgba(10,8,12,.85);padding:2px 8px;border-radius:4px;margin-top:4px;display:inline-block}
+#vez{position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;background:rgba(10,8,12,.9);border:2px solid #ffd24a;border-radius:8px;padding:8px 14px;pointer-events:none;opacity:0;white-space:nowrap;max-width:92%}#vez.on{animation:vezIn 1.7s ease forwards}#vez img{width:48px;height:48px;image-rendering:pixelated;border-radius:4px}#vez b{display:block;font:600 22px/1.1 var(--px);color:#ffe9a8}#vez small{display:block;font:13px var(--tx);color:#d8cdb8;margin-top:2px}
+@keyframes vezIn{0%{opacity:0;transform:translate(-50%,-10px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#vez.on{animation:none;opacity:1}}
 #ini{position:absolute;left:0;right:0;top:0;display:flex;gap:4px;padding:6px;overflow-x:auto;pointer-events:auto;scrollbar-width:none}
 #ini span{font:600 12px var(--px);background:rgba(10,8,12,.8);border:1px solid #3a3142;padding:3px 7px;border-radius:4px;white-space:nowrap;flex:none}
 #ini span.v{border-color:#ffd24a;color:#ffe9a8}#ini span.i{color:#ffb4a8}#ini span.x{opacity:.3;text-decoration:line-through}
@@ -123,7 +126,7 @@ header .ic{white-space:nowrap}
 .chip .bar{height:5px;background:#2a0e0e;border-radius:2px;margin-top:3px;overflow:hidden}.chip .bar i{display:block;height:100%;background:#57c46c}
 .chip.vez{border-color:#ffd24a}.chip.caido{border-color:var(--mal)}.chip.morto{opacity:.45}
 </style>
-<div id="palco"><div id="ov"></div><div id="ini" hidden></div><div id="party"></div><div id="fala" hidden><img id="falaImg" alt=""><div class="fx"><b id="falaNome"></b><p id="falaTxt"></p></div></div><div id="dado"><svg viewBox="0 0 100 100"><polygon points="50,4 93,28 93,72 50,96 7,72 7,28" fill="#d94f3d" stroke="#1a0c0a" stroke-width="4"/><polygon points="50,20 78,66 22,66" fill="none" stroke="#7a2018" stroke-width="2"/><text id="dadoN" x="50" y="60" text-anchor="middle" font-family="Pixelify Sans" font-weight="700" font-size="30" fill="#fff">20</text></svg><span class="lb" id="dadoL"></span></div></div>
+<div id="palco"><div id="ov"></div><div id="vez" aria-live="polite"></div><div id="ini" hidden></div><div id="party"></div><div id="fala" hidden><img id="falaImg" alt=""><div class="fx"><b id="falaNome"></b><p id="falaTxt"></p></div></div><div id="dado"><svg viewBox="0 0 100 100"><polygon points="50,4 93,28 93,72 50,96 7,72 7,28" fill="#d94f3d" stroke="#1a0c0a" stroke-width="4"/><polygon points="50,20 78,66 22,66" fill="none" stroke="#7a2018" stroke-width="2"/><text id="dadoN" x="50" y="60" text-anchor="middle" font-family="Pixelify Sans" font-weight="700" font-size="30" fill="#fff">20</text></svg><span class="lb" id="dadoL"></span></div></div>
 
 <style>
 #painel{background:var(--pn);border-top:2px solid #231d28;padding:12px 14px 16px;overflow-y:auto;max-height:50dvh}

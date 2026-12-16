@@ -887,6 +887,13 @@ const Render = (()=>{
   function filaCine(x){ (R.filaCine=R.filaCine||[]).push(x); }
 
   // ---------- sincronizar com o estado ----------
+  // DES-1: anel pulsando sob quem age e empurrão curto da câmera
+  R.marcarVez=(id,lado,raio)=>{
+    if(!R.anelVez){ const m=new THREE.MeshBasicMaterial({color:'#ffd24a',transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}); const r=new THREE.Mesh(new THREE.RingGeometry(.55,.66,40),m); r.rotation.x=-Math.PI/2; r.position.y=.04; r.visible=false; scene.add(r); R.anelVez=r; }
+    const muda=R.vezId!==id; R.vezId=id||null; R.vezRaio=Math.max(1,(raio||.45)/.45);
+    R.anelVez.material.color.set(lado==='ini'||lado==='ali_t'?'#ff5a4a':'#ffd24a');
+    if(muda&&id&&atores[id]&&!reduzir()){ const p=atores[id].raiz.position; R.empurrao={x:p.x,z:p.z,ate:tempo+.7}; }
+  };
   R.sync=(G, extra)=>{
     if(!scene||!G) return;
     R.ultimoSync=[G,extra];
@@ -1152,6 +1159,7 @@ const Render = (()=>{
     const agoraMs=performance.now(); if(R.cine&&agoraMs>=R.cine.ate) R.cine=null; if(R.cine&&R.trans) cortarCinema();
     const dt=dtR*(R.cine&&agoraMs<R.cine.lentoAte?R.cine.lento:1); tempo+=dt;
     for(let i=tweens.length-1;i>=0;i--){ const w=tweens[i]; w.t+=dtR; const k=Math.min(1,w.t/w.dur); w.fn(k); if(k>=1){ tweens.splice(i,1); if(w.fim) w.fim(); } }
+    if(R.anelVez){ const a=R.vezId&&atores[R.vezId]; const ok=!!(a&&R.combate&&!R.trans&&!R.cine); R.anelVez.visible=ok; if(ok){ const p=a.raiz.position; R.anelVez.position.x=p.x; R.anelVez.position.z=p.z; const k=R.vezRaio*(reduzir()?1:1+.1*Math.sin(tempo*7)); R.anelVez.scale.set(k,1,k); } }
     if(R.trans){ const T=R.trans; T.t+=dt;
       if(T.fase==='saindo'){ if(T.t>1.1){ fadeEl.style.opacity='1'; overlay.style.opacity='0'; }
         if(T.t>1.55){ R.montarSala(T.S); T.fase='entrando'; T.t=0;
@@ -1166,6 +1174,7 @@ const Render = (()=>{
     let fa=focoAlvo, da=distAlvo;
     if(R.cine){ fa=R.cine.foco; da=R.cine.dist; }
     if(R.focoHeroi&&tempo<R.focoHeroi.ate&&modoCam==='roleta'){ fa=new THREE.Vector3(R.focoHeroi.x,.9,R.focoHeroi.z); da=3.5; }
+    if(R.empurrao&&tempo<R.empurrao.ate&&modoCam==='sala'&&!R.cine) fa=fa.clone().lerp(new THREE.Vector3(R.empurrao.x,fa.y,R.empurrao.z),.35);
     const suave=1-Math.pow(R.cine?.04:.02,dtR); focoAtual.lerp(fa,suave); distAtual+=(da-distAtual)*suave;
     const asp=cam.aspect; const ajuste=modoCam==='sala'?Math.max(1,(R.combate?.75:.62)/asp):Math.max(1,1/asp);
     let d=distAtual*ajuste;
