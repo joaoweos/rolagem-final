@@ -684,11 +684,25 @@ function pInvestigacao(G){
 // ---------- fim ----------
 function pFim(G){
   const ps=G.party.map(id=>G.ents[id]).filter(Boolean);
-  ctrl.appendChild(bloco(`<table class="st"><thead><tr><th>Herói</th><th>Dano</th><th>Cura</th><th>Abates</th><th>Quedas</th></tr></thead><tbody>${ps.map(c=>`<tr><td>${esc(c.nome)} <span class="info" style="color:var(--mut)">${esc(CLASSES[c.classe].nome)}${c.morto?' †':''}</span></td><td>${c.stats.dano}</td><td>${c.stats.cura}</td><td>${c.stats.abates}</td><td>${c.stats.quedas}</td></tr>`).join('')}</tbody></table>`));
+  const F=G.fim||{}, T=F.titulos||{}, B=F.brinde;
+  ctrl.appendChild(bloco(`<table class="st"><thead><tr><th>Herói</th><th>Dano</th><th>Cura</th><th>Abates</th><th>Quedas</th></tr></thead><tbody>${ps.map(c=>`<tr><td>${B&&B.venc===c.id?'🍺 ':''}${esc(c.nome)} <span class="info" style="color:var(--mut)">${esc(CLASSES[c.classe].nome)}${c.morto?' †':''}</span>${T[c.id]?`<br><span class="tfim">${esc(T[c.id])}</span>`:''}</td><td>${c.stats.dano}</td><td>${c.stats.cura}</td><td>${c.stats.abates}</td><td>${c.stats.quedas}</td></tr>`).join('')}</tbody></table>`));
+  if(B) pBrinde(G,ps,B);
   if(UI.host){ const l=document.createElement('div'); l.className='lin'; l.appendChild(botao('Nova run ▸','pri',()=>agir({t:'nova_run'}))); l.appendChild(botao('Voltar ao lobby','sec',()=>agir({t:'lobby'}))); ctrl.appendChild(l); }
   else ctrl.appendChild(bloco('<p class="nota">O anfitrião pode começar uma nova run.</p>'));
   if(UI.modo==='local') ctrl.appendChild(botao('Sair para o menu','sec',()=>{ store.del('rf_save'); UI.G=null; UI.modo=null; Engine.set(null); location.hash=''; telaInicial(); }));
 }
+
+function pBrinde(G,ps,B){
+  if(B.venc){ const v=G.ents[B.venc]; ctrl.appendChild(bloco(`<p class="rot">Brinde da taverna</p><p class="brinde">🍺 <b>${esc(v.nome)}</b> é o Herói da Noite (${B.n} voto${B.n>1?'s':''}).</p>`)); return; }
+  const pend=ps.filter(c=>B.votos[c.id]===undefined&&controla(c));
+  const falta=ps.filter(c=>B.votos[c.id]===undefined).length;
+  let h=`<p class="rot">Brinde da taverna: quem foi o herói da noite? <span class="info">(faltam ${falta} voto${falta>1?'s':''}; não vale votar em si)</span></p>`;
+  if(pend.length){ const c=pend[0]; h+=`<p class="rot">${UI.modo==='local'&&falta>1?'Passe o aparelho para ':'Seu voto, '}<b style="color:var(--ink)">${esc(c.nome)}</b></p>`; ctrl.appendChild(bloco(h));
+    const g=document.createElement('div'); g.className='grade'; ps.filter(o=>o.id!==c.id).forEach(o=>g.appendChild(botao(esc(o.nome)+(F_T(G,o)?' · '+esc(F_T(G,o)):''),'',()=>agir({t:'brinde_votar',char:c.id,alvo:o.id})))); ctrl.appendChild(g); }
+  else { ctrl.appendChild(bloco(h+'<p class="nota">Esperando os outros erguerem o caneco...</p>'));
+    if(UI.host&&G.modo==='online') ps.filter(c=>!c.cpu&&B.votos[c.id]===undefined&&!controla(c)).forEach(c=>ctrl.appendChild(botao('Votar no lugar de '+esc(c.nome)+' (ausente)','sec',()=>{ UI.assumir[c.id]=true; pintar(); }))); }
+}
+const F_T=(G,o)=>G.fim&&G.fim.titulos&&G.fim.titulos[o.id];
 
 // ---------------- início ----------------
 Render.init($('#palco'),$('#ov'));

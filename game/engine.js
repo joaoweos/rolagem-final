@@ -276,8 +276,31 @@ const Engine = (()=>{
     let txt;
     if(tipo==='derrota') txt=av.finais.derrota?av.finais.derrota(G.flags):'A escuridão se fecha sobre o grupo. Lá em cima, alguém risca mais alguns nomes na lista de quem desceu e não voltou. Talvez a próxima equipe tenha mais sorte.';
     else txt=(av.finais[tipo]||av.finais.vitoria)(G.flags);
-    G.fim={tipo, txt};
+    G.fim={tipo, txt, titulos:titulosFim(), brinde:{votos:{}, venc:null}};
     narr(tipo==='derrota'?'Derrota':'Vitória', txt);
+    heroisFim().filter(c=>c.cpu).forEach(c=>brindeVotar(c, cpuBrinde(c)));
+  }
+  // ---------- brinde da taverna (MEC-2) ----------
+  function heroisFim(){ return G.party.map(i=>G.ents[i]).filter(Boolean); }
+  const notaBrinde=c=>c.stats.dano+1.5*c.stats.cura+5*c.stats.abates;
+  function titulosFim(){
+    const ps=heroisFim(), t={}, livre=c=>!t[c.id];
+    const dar=(nome,val,cond)=>{ const cs=ps.filter(c=>livre(c)&&(!cond||cond(c))); if(!cs.length) return; const b=cs.reduce((a,c)=>val(c)>val(a)?c:a); if(val(b)>0) t[b.id]=nome; };
+    dar('Açougue Ambulante',c=>c.stats.dano); dar('Anjo da Guarda',c=>c.stats.cura); dar('Ceifa Certeira',c=>c.stats.abates); dar('Ímã de Pancada',c=>c.stats.quedas);
+    ps.forEach(c=>{ if(livre(c)) t[c.id]=c.morto?'Saudade Eterna':'Figurante de Luxo'; });
+    return t;
+  }
+  function cpuBrinde(c){ const os=heroisFim().filter(o=>o.id!==c.id); return os.reduce((a,o)=>notaBrinde(o)>notaBrinde(a)?o:a).id; }
+  function brindeVotar(c,alvo){
+    const B=G.fim&&G.fim.brinde; if(!B||B.venc||B.votos[c.id]!==undefined||alvo===c.id||!G.party.includes(alvo)) return false;
+    B.votos[c.id]=alvo; log(c.nome+' ergue o caneco.','info');
+    const ps=heroisFim(); if(ps.some(o=>B.votos[o.id]===undefined)) return true;
+    const n={}; Object.values(B.votos).forEach(v=>n[v]=(n[v]||0)+1);
+    const v=ps.slice().sort((a,b)=>(n[b.id]||0)-(n[a.id]||0)||(b.stats.dano+b.stats.cura)-(a.stats.dano+a.stats.cura))[0];
+    B.venc=v.id; B.n=n[v.id]||0;
+    log('🍺 '+v.nome+' é o Herói da Noite ('+B.n+' voto'+(B.n>1?'s':'')+')!','bom');
+    fx({t:'aura',b:v.id}); bark(v,'vitoria','feliz');
+    return true;
   }
 
   // ---------- descanso ----------
@@ -1200,6 +1223,7 @@ const Engine = (()=>{
         const c=ent(P.desafiante); if(!c||!E.podeControlar(pid,c)) return false;
         const [ok,resumo]=avaliarDesafio(P,a); resultadoDesafio(P,ok,resumo); break; }
       case 'puz_reset': { const P=G.puz; if(G.fase!=='puzzle'||P.tipo!=='luzes'||P.status!=='aberto') return false; break; }
+      case 'brinde_votar': { if(G.fase!=='fim'||!ch||ch.cpu||!E.podeControlar(pid,ch)||!G.party.includes(ch.id)) return false; if(!brindeVotar(ch,a.alvo)) return false; break; }
       case 'nova_run': if(pid===G.host&&G.fase==='fim'){ G.fase='roleta'; G.party=[]; G.ents={}; G.jogadores.forEach(j=>{j.charId=null;j.giros=0;}); G.log=[]; setSala('roleta'); narr('A Roleta do Destino','Nova run, novos heróis. Girem a roleta!'); girarCPUs(); break; } return false;
       case 'lobby': if(pid===G.host){ G.fase='lobby'; G.party=[]; G.ents={}; G.cmb=null; setSala('roleta'); break; } return false;
       default: return false;
